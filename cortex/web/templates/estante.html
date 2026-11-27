@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block titulo %}Estante · cortex{% endblock %}
+{% block conteudo %}
+<h1>Estante <small>{{ total }} obras</small></h1>
+<nav class="abas">
+  {% for v, r in [('', 'Tudo'), ('filme', 'Filmes'), ('serie', 'Séries'), ('livro', 'Livros')] %}
+  <a href="/estante?tipo={{ v }}&status={{ status }}" {% if tipo == v %}aria-current="page"{% endif %}>{{ r }}</a>
+  {% endfor %}
+  <span class="sep"></span>
+  {% for v, r in [('', 'Todos'), ('em_andamento', 'Em andamento'), ('quero', 'Quero'), ('concluido', 'Concluídos')] %}
+  <a href="/estante?tipo={{ tipo }}&status={{ v }}" {% if status == v %}aria-current="page"{% endif %}>{{ r }}</a>
+  {% endfor %}
+</nav>
+
+{% for st, itens in grupos.items() %}
+<section>
+  <h2>{{ ROTULO_STATUS.get(st, st) }} <small>{{ itens | length }}</small></h2>
+  <div class="estante">
+    {% for o in itens %}
+    <a class="obra tipo-{{ o.tipo }}" href="{{ o.nota_arquivo | link_nota }}">
+      <div class="capa"><span>{{ ICONES[o.tipo] }}</span><strong>{{ o.titulo }}</strong></div>
+      <div class="info">
+        {% set partes = ([o.ano] if o.ano else []) + ([o.genero | join(', ')] if o.genero else []) %}
+        {% if partes %}<div class="meta">{{ partes | join(' · ') }}</div>{% endif %}
+        {% if o.autor or o.diretor %}<div class="meta">{{ (o.autor or o.diretor) | replace('[[', '') | replace(']]', '') }}</div>{% endif %}
+        {% if st == 'em_andamento' %}
+          {% if o.tipo == 'serie' and o.episodio %}
+            <div class="meta forte">T{{ o.temporada or 1 }}E{{ o.episodio }}{% if o.total_episodios %} / {{ o.total_episodios }}{% endif %}</div>
+            {% if o.total_episodios %}<span class="barra"><span style="width: {{ (100 * o.episodio / o.total_episodios) | round | int }}%"></span></span>{% endif %}
+          {% elif o.progresso %}<div class="meta forte">{{ o.progresso }}</div>{% endif %}
+        {% elif st == 'concluido' and o.fim %}
+          <div class="meta">terminado {{ o.fim | data_curta }}</div>
+        {% elif o.plataforma %}<div class="meta">{{ o.plataforma }}</div>{% endif %}
+        {% if o.nota %}<div class="nota">★ {{ o.nota }}</div>{% endif %}
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% else %}
+<p class="vazio">Nada com esse filtro.</p>
+{% endfor %}
+{% endblock %}

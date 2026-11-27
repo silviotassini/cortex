@@ -1,0 +1,65 @@
+# 03 · Estrutura de pastas
+
+## Repositório `~/Documentos/workspace/git/cortex`
+
+```
+cortex/
+├── cortex/                    pacote Python
+│   ├── __main__.py            CLI `cortex` (atualizar, buscar, mcp, web, validar)
+│   ├── config.py              caminhos e variáveis de ambiente (banco, embeddings, Google)
+│   ├── vault.py               ler/gravar notas (ruamel.yaml), achar obra pelo nome
+│   ├── schema.py              schema canônico + validador (`python -m cortex.schema`)
+│   ├── diario.py              grava métricas no frontmatter do diário (`python -m cortex.diario`)
+│   ├── db.py                  esquema SQLite, conexão, migrações leves
+│   ├── embed.py               cliente de embeddings (OpenAI-compatível; padrão Ollama)
+│   ├── indexar.py             indexação incremental, trechos, vetores
+│   ├── google_sync.py         cópia da Agenda/Tarefas; concluir/reabrir tarefa
+│   ├── consultas.py           buscar, ler_nota, diario, metricas, agenda, tarefas, linha do tempo…
+│   ├── mcp_server.py          servidor MCP (11 ferramentas) para o Hermes
+│   └── web/
+│       ├── app.py             rotas FastAPI, filtros de data, proteção de escrita
+│       ├── v2.py              dados de Métricas, Pendências e ações sobre mídia
+│       ├── templates/         base, hoje, linha, estante, busca, nota, metricas, pendencias,
+│       │                      e parciais (_tarefa, _obra, _resultados, _linha_dias)
+│       └── static/            style.css, htmx.min.js, icone.svg, icone-192/512.png
+├── deploy/
+│   ├── instalar.sh            instala timer + web app no systemd --user
+│   ├── celular.sh             publica a web app na rede Tailscale
+│   └── systemd/               cortex-atualizar.{service,timer}, cortex-web.service
+├── scripts/                   migrações únicas da Fase 1 (já aplicadas; ficam como registro)
+│   ├── migrar_entretenimento.py
+│   └── backfill_diario.py
+├── docs/wiki/                 esta wiki
+├── pyproject.toml / uv.lock   dependências (uv)
+└── README.md
+```
+
+## Vault `~/Documentos/obsidian`
+
+```
+00-Inbox/            dashboards (Dataview) com os status novos
+01-Diario/           YYYY-MM-DD.md — uma nota por dia, com métricas no frontmatter
+03-Pericias/
+04-Projetos/         uma nota por projeto (substituiu o kanban 02-Tarefas)
+05-Estudos/
+06-Entretenimento/
+  ├── filmes/
+  ├── series/
+  └── livros/
+99-Templates/        filme.md, serie.md, livro.md, projeto.md (Templater) + diário
+Excalidraw/          ignorado pelo índice
+.obsidian/           configuração do Obsidian (parcialmente fora do git)
+```
+
+## Arquivos fora do repositório
+
+| Caminho | O que é |
+|---|---|
+| `~/.local/share/cortex/cerebro.db` | Índice SQLite (pasta 700, arquivo 600). Pode ser apagado e recriado com `cortex atualizar --forcar`. |
+| `~/Documentos/workspace/git/auto-gct/token.json` | Token OAuth do Google (do projeto auto-gct). O cortex renova e regrava quando expira. |
+| `~/.config/systemd/user/cortex-*` | Unidades systemd instaladas por `deploy/instalar.sh`. |
+| `~/.hermes/config.yaml` | Bloco `mcp_servers.cortex` (ver [06-hermes](06-hermes.md)). |
+| `~/.hermes/SOUL.md` | Regra das métricas do diário. |
+| `~/.hermes/skills/note-taking/obsidian/SKILL.md` | Skill do vault (schema, MCP cortex, projetos). |
+| `~/.hermes/skills/note-taking/obsidian-daily-log/SKILL.md` | Skill do diário (script + métricas). |
+| `/home/silvio/scripts/obsidian_diary_creator.py` | Script que o Hermes usa para escrever no diário; avisa `metricas_pendentes`. |

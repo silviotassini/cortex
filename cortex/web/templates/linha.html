@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Linha do tempo · cortex{% endblock %}
+{% block conteudo %}
+<h1>Linha do tempo</h1>
+<form class="filtros" action="/linha" method="get">
+  {% set nomes = {'diario': 'Diário', 'filme': 'Filmes', 'serie': 'Séries', 'livro': 'Livros', 'agenda': 'Agenda', 'tarefa': 'Tarefas'} %}
+  {% for o in todas %}
+  <label class="filtro"><input type="checkbox" name="o" value="{{ o }}" {% if o in origens %}checked{% endif %}
+         onchange="this.form.submit()"> {{ ICONES[o] }} {{ nomes[o] }}</label>
+  {% endfor %}
+</form>
+<div class="linha">
+  {% include "_linha_dias.html" %}
+</div>
+{% endblock %}

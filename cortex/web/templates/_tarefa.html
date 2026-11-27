@@ -1,0 +1,11 @@
+{% set feita = t.status == 'completed' %}
+<li class="tarefa{{ ' feita' if feita }}">
+  <button class="check" type="button" aria-pressed="{{ 'true' if feita else 'false' }}"
+          aria-label="{{ 'Reabrir' if feita else 'Concluir' }}: {{ t.titulo }}"
+          hx-post="/acao/tarefa/{{ t.id | urlencode }}" hx-vals='{"feita": "{{ 0 if feita else 1 }}", "contexto": "{{ contexto }}"}'
+          hx-target="closest li" hx-swap="outerHTML" hx-disabled-elt="this">{{ '✓' if feita }}</button>
+  <span>{{ t.titulo }}
+    {% if t.vencimento and contexto != 'hoje' %}<small class="sutil"> · {{ t.vencimento | relativo }}</small>{% endif %}
+    {% if feita %}<small class="sutil"> · concluída no Google</small>{% endif %}
+    {% if t.notas and not feita %}<br><small class="sutil">{{ t.notas | truncate(110) }}</small>{% endif %}</span>
+</li>

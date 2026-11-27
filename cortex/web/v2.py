@@ -1,0 +1,286 @@
+"""v2 da web app: Métricas (dados prontos para os gráficos), Pendências e ações.
+
+Os gráficos são HTML/CSS (alturas em %) + uma linha SVG com traço que não escala:
+o texto fica sempre no tamanho real, no celular e no desktop.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+from collections import defaultdict
+
+from .. import consultas as c
+from .. import diario as d
+from ..indexar import indexar_vault
+from .. import db
+
+NOMES_EXERCICIO = {"natacao": "Natação", "corrida": "Corrida", "musculacao": "Musculação", "pilates": "Pilates",
+                   "bicicleta": "Bicicleta", "caminhada": "Caminhada", "outro": "Outro"}
+# Ordem fixa das séries (a cor segue a entidade, nunca a posição): natação, corrida, o resto junto.
+SERIES_EXERCICIO = [("natacao", "Natação", "s1"), ("corrida", "Corrida", "s2"), ("outros", "Outros", "s3")]
+NOMES_CATEGORIA = {"alimentacao": "Alimentação", "lazer": "Lazer", "contas": "Contas", "saude": "Saúde",
+                   "compras": "Compras", "casa": "Casa", "transporte": "Transporte", "educacao": "Educação",
+                   "outros": "Outros"}
+PERIODOS = {"30": ("Últimos 30 dias", 30), "90": ("Últimos 90 dias", 90), "mes": ("Este mês", None),
+            "tudo": ("Tudo", None)}
+
+
+def moeda(v: float) -> str:
+    return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def num(v: float) -> str:
+    return f"{v:g}".replace(".", ",")
+
+
+def _hhmm(m: float) -> str:
+    m = round(m)
+    return f"{m // 60:02d}:{m % 60:02d}"
+
+
+def _escala(maximo: float, passos=(1, 2, 5)) -> tuple[float, list[float]]:
+    """Topo 'redondo' do eixo e as marcas (3–5 linhas de grade)."""
+    if maximo <= 0:
+        return 1, [0, 1]
+    base = 10 ** (len(str(int(maximo))) - 1) if maximo >= 1 else 0.1
+    for mult in (1, 10):
+        for p in passos:
+            passo = p * base * mult / 10
+            if passo > 0 and maximo / passo <= 4:
+                topo = passo * -(-maximo // passo)
+                n = int(round(topo / passo))
+                return topo, [round(passo * i, 6) for i in range(n + 1)]
+    return maximo, [0, maximo]
+
+
+def periodo(p: str) -> tuple[str, str, str]:
+    h = c.hoje()
+    if p == "mes":
+        d0 = h.replace(day=1)
+    elif p == "tudo":
+        d0 = dt.date(2000, 1, 1)
+    else:
+        d0 = h - dt.timedelta(days=PERIODOS.get(p, PERIODOS["30"])[1] - 1)
+    return d0.isoformat(), h.isoformat(), PERIODOS.get(p, PERIODOS["30"])[0]
+
+
+def _semanas(d0: str, d1: str) -> list[tuple[str, str]]:
+    """(chave ISO da semana, rótulo 'dd/mm' da segunda-feira) cobrindo o período."""
+    a = dt.date.fromisoformat(d0)
+    a -= dt.timedelta(days=a.weekday())
+    fim = dt.date.fromisoformat(d1)
+    out = []
+    while a <= fim:
+        y, w, _ = a.isocalendar()
+        out.append((f"{y}-W{w:02d}", f"{a.day:02d}/{a.month:02d}"))
+        a += dt.timedelta(days=7)
+    return out
+
+
+def dados_metricas(cn, p: str) -> dict:
+    d0, d1, rotulo = periodo(p)
+    dias = [(r["data"], json.loads(r["fm"])) for r in cn.execute(
+        "SELECT data, fm FROM notas WHERE tipo = 'diario' AND data BETWEEN ? AND ? ORDER BY data", (d0, d1))]
+    if dias and dias[0][0] > d0:  # não desenha semanas anteriores ao primeiro diário
+        d0 = dias[0][0]
+
+    # exercício: sessões por semana, empilhadas por tipo
+    sem = _semanas(d0, d1)
+    sessoes = {k: defaultdict(int) for k, _ in sem}
+    km = defaultdict(float)
+    detalhes_ex = defaultdict(list)
+    for data, fm in dias:
+        k = c._semana(data)
+        for e in fm.get("exercicio") or []:
+            grupo = e["tipo"] if e["tipo"] in ("natacao", "corrida") else "outros"
+            sessoes[k][grupo] += 1
+            km[e["tipo"]] += e.get("distancia_km") or 0
+            detalhes_ex[k].append(NOMES_EXERCICIO.get(e["tipo"], e["tipo"])
+                                  + (f" {num(e['distancia_km'])} km" if e.get("distancia_km") else ""))
+    maior = max([sum(v.values()) for v in sessoes.values()] or [0])
+    topo, marcas = _escala(maior)
+    colunas = []
+    for k, rot in sem:
+        segs = [{"classe": cls, "nome": nome, "v": sessoes[k][g], "pct": 100 * sessoes[k][g] / topo}
+                for g, nome, cls in SERIES_EXERCICIO if sessoes[k][g]]
+        total = sum(s["v"] for s in segs)
+        dica = f"Semana de {rot}: {total} treino{'s' if total != 1 else ''}"
+        if detalhes_ex[k]:
+            dica += " — " + ", ".join(detalhes_ex[k])
+        colunas.append({"rotulo": rot, "segs": segs, "total": total, "dica": dica})
+    presentes = {s["classe"] for col in colunas for s in col["segs"]}
+    exercicio = {"colunas": colunas, "marcas": [{"v": int(m), "pct": 100 * m / topo} for m in marcas],
+                 "legenda": [(nome, cls) for g, nome, cls in SERIES_EXERCICIO if cls in presentes],
+                 "total": sum(col["total"] for col in colunas),
+                 "km": {NOMES_EXERCICIO[t]: num(round(v, 2)) for t, v in km.items() if v},
+                 "rotulo_a_cada": max(1, -(-len(colunas) // 6))}
+
+    # gastos por categoria (sem transferências, que não são consumo)
+    cats = defaultdict(float)
+    transferencias = 0.0
+    for _, fm in dias:
+        for g in fm.get("gastos") or []:
+            if g.get("categoria") == "transferencia":
+                transferencias += g.get("valor") or 0
+            else:
+                cats[g.get("categoria") or "outros"] += g.get("valor") or 0
+    maior = max(cats.values() or [0]) or 1
+    gastos = {"barras": [{"nome": NOMES_CATEGORIA.get(k, k), "v": v, "fmt": moeda(v), "pct": 100 * v / maior}
+                         for k, v in sorted(cats.items(), key=lambda x: -x[1])],
+              "total": sum(cats.values()), "transferencias": transferencias}
+
+    # sono: hora em que acordou, dia a dia
+    pontos = [(data, c._min(str((fm.get("sono") or {}).get("acordou"))))
+              for data, fm in dias if (fm.get("sono") or {}).get("acordou")]
+    sono = None
+    if pontos:
+        lo = min(m for _, m in pontos) // 60 * 60
+        hi = -(-max(m for _, m in pontos) // 60) * 60
+        hi = max(hi, lo + 60)
+        a, b = dt.date.fromisoformat(d0), dt.date.fromisoformat(d1)
+        span = max((b - a).days, 1)
+
+        def xy(data, m):
+            return (100 * (dt.date.fromisoformat(data) - a).days / span, 100 * (m - lo) / (hi - lo))
+
+        pts = [{"x": x, "y": y, "dica": f"{data[8:10]}/{data[5:7]}: acordou {_hhmm(m)}"}
+               for (data, m), (x, y) in zip(pontos, (xy(*p) for p in pontos))]
+        passo = 60 if hi - lo <= 240 else 120
+        sono = {"pontos": pts, "linha": " ".join(f"{p['x']:.2f},{100 - p['y']:.2f}" for p in pts),
+                "marcas": [{"v": _hhmm(m), "pct": 100 * (m - lo) / (hi - lo)} for m in range(lo, hi + 1, passo)],
+                "media": _hhmm(sum(m for _, m in pontos) / len(pontos)), "dias": len(pontos),
+                "inicio": f"{a.day:02d}/{a.month:02d}", "fim": f"{b.day:02d}/{b.month:02d}"}
+
+    # leitura e séries
+    eps = defaultdict(int)
+    leituras = defaultdict(int)
+    filmes = []
+    for data, fm in dias:
+        for s in fm.get("series") or []:
+            eps[str(s.get("serie", "")).strip("[]")] += s.get("episodios") or 1
+        for l in fm.get("leitura") or []:
+            leituras[str(l.get("livro", "")).strip("[]")] += 1
+        filmes += [(data, str(f).strip("[]")) for f in fm.get("filmes") or []]
+
+    return {"d0": d0, "d1": d1, "rotulo": rotulo, "dias_com_diario": len(dias),
+            "exercicio": exercicio, "gastos": gastos, "sono": sono,
+            "series": sorted(eps.items(), key=lambda x: -x[1]), "episodios": sum(eps.values()),
+            "leitura": sorted(leituras.items(), key=lambda x: -x[1]), "filmes": filmes}
+
+
+# ---------------------------------------------------------------- Pendências
+
+DATA_LINK = re.compile(r"(\d{4}-\d{2}-\d{2})")
+
+
+def pendencias(cn) -> dict:
+    h = c.hoje()
+    hs = h.isoformat()
+
+    abertas = c.tarefas(cn, pendentes=True)["tarefas"]
+    atrasadas = [t for t in abertas if t.get("vencimento") and t["vencimento"] < hs]
+    sem_data = [t for t in abertas if not t.get("vencimento")]
+
+    faltas = c.metricas_nao_registradas(cn, (h - dt.timedelta(days=29)).isoformat(), hs)["possiveis_faltas"]
+    faltas.sort(key=lambda x: (x["data"], x["hora"] or ""), reverse=True)
+
+    existentes = {r["data"] for r in cn.execute(
+        "SELECT data FROM notas WHERE tipo = 'diario' AND data >= ?", ((h - dt.timedelta(days=14)).isoformat(),))}
+    sem_diario = [(h - dt.timedelta(days=i)).isoformat() for i in range(1, 15)
+                  if (h - dt.timedelta(days=i)).isoformat() not in existentes]
+
+    # mídia em andamento sem sinal de vida há 21+ dias (nem início, nem menção no diário)
+    ultima = {}
+    for r in cn.execute("SELECT data, fm FROM notas WHERE tipo = 'diario' ORDER BY data"):
+        fm = json.loads(r["fm"])
+        for x in (fm.get("leitura") or []) + (fm.get("series") or []) + (fm.get("filmes") or []):
+            nome = x.get("livro") or x.get("serie") if isinstance(x, dict) else x
+            ultima[c.normalizar(str(nome).strip("[]"))] = r["data"]
+    paradas = []
+    for o in c.midia(cn, status="em_andamento")["itens"]:
+        chave = c.normalizar(o["nota_arquivo"].rsplit("/", 1)[-1][:-3])
+        visto = max(filter(None, [ultima.get(chave), str(o.get("inicio") or "") or None]), default=None)
+        if not visto or (h - dt.date.fromisoformat(visto[:10])).days >= 21:
+            paradas.append({**o, "visto": visto})
+
+    sem_nota = [o for o in c.midia(cn, status="concluido")["itens"] if o.get("nota") is None]
+    sem_nota.sort(key=lambda o: str(o.get("fim") or ""), reverse=True)
+
+    projetos = []
+    for p in c.projetos(cn, "ativo")["itens"]:
+        m = DATA_LINK.search(p.get("ultimo_registro") or "")
+        dias = (h - dt.date.fromisoformat(m.group(1))).days if m else None
+        if dias is None or dias >= 30:
+            projetos.append({**p, "dias": dias})
+
+    grupos = {"atrasadas": atrasadas, "sem_data": sem_data, "faltas": faltas, "sem_diario": sem_diario, "paradas": paradas,
+              "sem_nota": sem_nota, "projetos": projetos}
+    return {**grupos, "total": sum(len(v) for k, v in grupos.items() if k != "sem_data")}
+
+
+def contar_pendencias(cn) -> int:
+    """Só o que pede ação logo: tarefas atrasadas + métricas que parecem faltar nos últimos 7 dias."""
+    hs = c.hoje().isoformat()
+    n = cn.execute("SELECT count(*) FROM g_tarefas WHERE status = 'needsAction' AND vencimento < ?",
+                   (hs,)).fetchone()[0]
+    semana = (c.hoje() - dt.timedelta(days=6)).isoformat()
+    return n + len(c.metricas_nao_registradas(cn, semana, hs)["possiveis_faltas"])
+
+
+# ---------------------------------------------------------------- Ações sobre mídia
+
+class AcaoInvalida(ValueError):
+    pass
+
+
+def _rodar_diario(args: list[str]) -> dict:
+    r = d.executar(d.parser().parse_args(args))
+    if r.get("status") == "erro":
+        raise AcaoInvalida(r.get("erro"))
+    return r
+
+
+def acao_midia(cn, caminho: str, acao: str, valor: str = "") -> dict:
+    """Avança episódio, registra progresso ou marca como terminado — sempre pelo cortex.diario,
+    que grava a métrica no diário de hoje e atualiza a nota da obra."""
+    r = cn.execute("SELECT tipo, fm FROM notas WHERE caminho = ? AND tipo IN ('filme','serie','livro')",
+                   (caminho,)).fetchone()
+    if not r:
+        raise AcaoInvalida("obra não encontrada")
+    tipo, fm = r["tipo"], json.loads(r["fm"])
+    nome = caminho.rsplit("/", 1)[-1][:-3]
+
+    if acao == "episodio" and tipo == "serie":
+        t, e = int(fm.get("temporada") or 1), int(fm.get("episodio") or 0) + 1
+        if fm.get("total_episodios") and e > int(fm["total_episodios"]):
+            raise AcaoInvalida("já está no último episódio da temporada")
+        linha = cn.execute("SELECT fm FROM notas WHERE tipo = 'diario' AND data = ?",
+                           (c.hoje().isoformat(),)).fetchone()
+        hoje = json.loads(linha["fm"]) if linha else {}
+        ja = next((s.get("episodios") or 0 for s in hoje.get("series") or []
+                   if c.normalizar(str(s.get("serie", "")).strip("[]")) == c.normalizar(nome)), 0)
+        res = _rodar_diario(["serie", nome, "--ate", f"T{t}E{e}", "--episodios", str(ja + 1)])
+    elif acao == "terminei":
+        cmd = {"serie": ["serie", nome, "--terminei"], "filme": ["filme", nome],
+               "livro": ["leitura", nome, "--terminei"]}[tipo]
+        res = _rodar_diario(cmd)
+    elif acao == "progresso" and tipo == "livro":
+        valor = valor.strip()
+        if not valor or len(valor) > 40:
+            raise AcaoInvalida("progresso vazio ou longo demais (ex.: 120/250 ou 45%)")
+        if re.fullmatch(r"\d+", valor) and fm.get("paginas"):
+            valor = f"{valor}/{fm['paginas']}"
+        res = _rodar_diario(["leitura", nome, "--progresso", valor])
+    else:
+        raise AcaoInvalida("ação desconhecida")
+    reindexar(cn)
+    return res
+
+
+def reindexar(cn) -> None:
+    import time
+    indexar_vault(cn)
+    db.meta_set(cn, "indexado_em", time.time())
+    cn.commit()

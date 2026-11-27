@@ -1,0 +1,66 @@
+# cortex
+
+Segundo cérebro do Silvio: o vault Obsidian (`~/Documentos/obsidian`) é a fonte da verdade;
+o cortex padroniza, indexa e expõe esses dados para o Hermes (MCP) e para uma web app leve.
+
+Documentação completa: **[docs/wiki](docs/wiki/README.md)**.
+
+## Estado
+
+- [x] Fase 0 — vault versionado com git
+- [x] Fase 1 — schema único (entretenimento, diário, projetos), validador e métricas do diário
+- [x] Fase 2 — indexador SQLite (FTS5 + sqlite-vec) + Google Calendar/Tasks + servidor MCP
+- [x] Fase 3 — web app (Hoje, Linha do tempo, Estante, Busca, leitura de notas)
+- [x] v2 da web — Métricas (gráficos), Pendências, ações (concluir tarefa no Google, +1 episódio, progresso/terminei), uso no celular (barra de abas, instalável como app)
+- [ ] Fase 4 — rotinas do agente (resumo semanal, enriquecimento TMDB/OpenLibrary)
+
+## Uso
+
+```bash
+uv run cortex atualizar                        # reindexa o vault (incremental) e copia o Google
+uv run cortex buscar "parser UFDR em Go"       # busca híbrida no terminal
+uv run cortex mcp                              # servidor MCP (stdio) — registrado no Hermes
+uv run cortex web                              # web app em http://127.0.0.1:8765
+deploy/instalar.sh                             # systemd --user: timer de 10 min + web app sempre de pé
+```
+
+Banco: `~/.local/share/cortex/cerebro.db` (CORTEX_DB). Embeddings: Ollama `embeddinggemma`
+em `http://127.0.0.1:11434/v1` (CORTEX_EMBED_URL / CORTEX_EMBED_MODEL / CORTEX_EMBED_KEY_ENV para
+outro servidor compatível com OpenAI). Google: token do auto-gct (CORTEX_GOOGLE_TOKEN), só leitura.
+
+### No celular
+
+A web app escuta só em `127.0.0.1`. Para abrir no celular sem expor nada na internet, use o Tailscale
+(já instalado neste PC): instale o app Tailscale no celular com a mesma conta e rode `deploy/celular.sh`.
+O endereço fica `https://pop-os.<tailnet>.ts.net`. No navegador do celular, "Adicionar à tela inicial"
+instala como app. As ações que escrevem (POST) só aceitam pedidos da própria página (cabeçalho HX-Request
+e Origin igual ao Host).
+
+### Ferramentas MCP
+
+`buscar`, `ler_nota`, `diario`, `metricas`, `metricas_nao_registradas`, `midia`, `projetos`,
+`agenda`, `tarefas`, `linha_do_tempo`, `reindexar`.
+
+### Métricas e validação
+
+```bash
+uv run python -m cortex.schema                 # valida o vault (código 1 se houver erro)
+uv run python -m cortex.diario --help          # grava métricas no frontmatter do diário
+uv run python -m cortex.diario exercicio natacao --km 0.75 --hora 17:00
+uv run python -m cortex.diario mostrar --data ontem
+```
+
+`CORTEX_VAULT` troca o caminho do vault (útil para testar numa cópia).
+
+## Schema
+
+- **Entretenimento** (`06-Entretenimento/{filmes,series,livros}`): `tipo, titulo, titulo_original, ano,
+  genero[], status (quero|em_andamento|concluido|abandonado), inicio, fim, nota (0–10), nota_critica,
+  plataforma` + `diretor` | `criador, temporada, episodio, total_*` | `autor, paginas, progresso`.
+- **Diário** (`01-Diario/YYYY-MM-DD.md`): `sono{dormiu, acordou, qualidade}, humor (1–5),
+  exercicio[{tipo, hora, distancia_km, duracao_min, obs}], gastos[{valor, descricao, categoria, hora}],
+  leitura[{livro, progresso}], filmes[], series[{serie, episodios, ate}]`.
+- **Projetos** (`04-Projetos`): `tipo: projeto, titulo, status (ideia|ativo|pausado|concluido|descartado),
+  prioridade, inicio, prazo, repo`.
+
+`scripts/` guarda as migrações únicas da Fase 1 (já aplicadas; mantidas como registro).

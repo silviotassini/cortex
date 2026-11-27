@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titulo %}{{ n.titulo }} · cortex{% endblock %}
+{% block conteudo %}
+<div class="nota-layout">
+  <article class="nota-corpo">
+    <p class="caminho">{{ n.caminho }} · <a href="{{ obsidian }}">abrir no Obsidian</a></p>
+    {{ html_nota | safe }}
+  </article>
+  <aside>
+    {% if props %}
+    <section class="cartao">
+      <h2>Propriedades</h2>
+      <dl class="props">
+        {% for k, v in props.items() %}
+          <dt>{{ k | replace('_', ' ') }}</dt>
+          <dd>{% if v is mapping or (v is iterable and v is not string) %}
+                <ul>{% for item in (v if v is not mapping else [v]) %}
+                  <li>{% if item is mapping %}{% for kk, vv in item.items() %}{{ vv | string | replace('[[', '') | replace(']]', '') }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}{{ item }}{% endif %}</li>
+                {% endfor %}</ul>
+              {% else %}{{ ROTULO_STATUS.get(v, v) | string | replace('[[', '') | replace(']]', '') }}{% endif %}</dd>
+        {% endfor %}
+      </dl>
+    </section>
+    {% endif %}
+    {% if citado_por %}
+    <section class="cartao">
+      <h2>Citada em <small>{{ citado_por | length }}</small></h2>
+      <ul class="lista">
+        {% for x in citado_por %}
+        <li><span class="icone">{{ ICONES.get(x.tipo, '·') }}</span><a href="{{ x.caminho | link_nota }}">{{ x.titulo }}</a></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

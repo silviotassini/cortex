@@ -1,0 +1,10 @@
+[Unit]
+Description=cortex: reindexa o vault Obsidian e copia Google Calendar/Tasks
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Documentos/workspace/git/cortex
+ExecStart=%h/.local/bin/uv run --project %h/Documentos/workspace/git/cortex cortex atualizar
+UMask=0077
+Nice=10

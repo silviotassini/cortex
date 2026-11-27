@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block titulo %}Pendências · cortex{% endblock %}
+{% block conteudo %}
+<h1>Pendências <small>{{ pend.total or 'nada' }} para olhar</small></h1>
+<div class="grade-hoje">
+
+  <section class="cartao" id="tarefas">
+    <h2>Tarefas atrasadas <small>{{ pend.atrasadas | length }}</small></h2>
+    {% if pend.atrasadas %}
+    <ul class="lista tarefas">{% for t in pend.atrasadas %}{% set contexto = 'atrasada' %}{% include "_tarefa.html" %}{% endfor %}</ul>
+    {% else %}<p class="vazio">Nenhuma tarefa atrasada.</p>{% endif %}
+    {% if pend.sem_data %}
+    <details class="mais-itens"><summary>{{ pend.sem_data | length }} tarefa{{ "s" if pend.sem_data | length != 1 }} sem data</summary>
+      <ul class="lista tarefas">{% for t in pend.sem_data %}{% set contexto = 'sem_data' %}{% include "_tarefa.html" %}{% endfor %}</ul>
+    </details>
+    {% endif %}
+  </section>
+
+  <section class="cartao">
+    <h2>Métricas que parecem faltar <small>últimos 30 dias</small></h2>
+    {% if pend.faltas %}
+    <p class="sutil explica">O diário menciona, mas o frontmatter não tem. Peça ao Hermes: “registra no diário de {{ pend.faltas[0].data | data_curta }}…”.</p>
+    <ul class="lista">
+      {% for f in pend.faltas %}
+      <li><span class="hora">{{ f.data | data_curta }}</span>
+        <span><a href="/ir?q={{ f.data }}">{{ f.hora }}</a> — {{ f.texto | truncate(120) }} <span class="pilula neutra">{{ f.metrica }}</span></span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="vazio">Tudo o que o diário menciona está registrado.</p>{% endif %}
+  </section>
+
+  <section class="cartao">
+    <h2>Em andamento, mas parado <small>21+ dias sem registro</small></h2>
+    {% if pend.paradas %}
+    <ul class="lista obras">{% for o in pend.paradas %}{% include "_obra.html" %}{% endfor %}</ul>
+    <p class="rodape">Se desistiu, mude o status para <code>abandonado</code> na nota.</p>
+    {% else %}<p class="vazio">Tudo que está em andamento teve movimento recente.</p>{% endif %}
+  </section>
+
+  <section class="cartao">
+    <h2>Terminados sem sua nota <small>{{ pend.sem_nota | length }}</small></h2>
+    {% if pend.sem_nota %}
+    <ul class="lista">
+      {% for o in pend.sem_nota[:12] %}
+      <li><span class="icone">{{ ICONES[o.tipo] }}</span><span><a href="{{ o.nota_arquivo | link_nota }}">{{ o.titulo }}</a>
+        {% if o.fim %}<small class="sutil"> · {{ o.fim | data_curta }}</small>{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+    {% if pend.sem_nota | length > 12 %}<p class="rodape">+ {{ pend.sem_nota | length - 12 }} mais antigos</p>{% endif %}
+    {% else %}<p class="vazio">Todas as obras terminadas têm nota.</p>{% endif %}
+  </section>
+
+  <section class="cartao">
+    <h2>Diário <small>últimas 2 semanas</small></h2>
+    {% if pend.sem_diario %}
+    <p>Dias sem nota de diário:</p>
+    <div class="chips">{% for d in pend.sem_diario %}<span class="chip">{{ d | data_curta }}</span>{% endfor %}</div>
+    {% else %}<p class="vazio">Nenhum dia sem diário.</p>{% endif %}
+  </section>
+
+  <section class="cartao">
+    <h2>Projetos ativos sem registro <small>30+ dias</small></h2>
+    {% if pend.projetos %}
+    <ul class="lista projetos">
+      {% for pj in pend.projetos %}
+      <li><span class="icone">◆</span><span><a href="{{ pj.nota | link_nota }}">{{ pj.titulo }}</a>
+        <small class="sutil"> · {{ 'nenhum registro no Histórico' if pj.dias is none else 'último há ' ~ pj.dias ~ ' dias' }}</small></span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="vazio">Todos os projetos ativos têm registro recente.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

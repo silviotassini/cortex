@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block titulo %}Métricas · cortex{% endblock %}
+{% block conteudo %}
+<h1>Métricas <small>{{ m.d0 | data_curta }} – {{ m.d1 | data_curta }}</small></h1>
+<nav class="abas">
+  {% for chave, (rotulo, _) in periodos.items() %}
+  <a href="/metricas?p={{ chave }}" {% if p == chave %}aria-current="page"{% endif %}>{{ rotulo }}</a>
+  {% endfor %}
+</nav>
+
+<div class="tiles">
+  <div class="tile"><span class="rotulo">Treinos</span><strong>{{ m.exercicio.total }}</strong>
+    <small>{% for t, km in m.exercicio.km.items() %}{{ t | lower }} {{ km }} km{{ ' · ' if not loop.last }}{% else %}sem distância anotada{% endfor %}</small></div>
+  <div class="tile"><span class="rotulo">Gastos</span><strong>{{ m.gastos.total | moeda }}</strong>
+    <small>{% if m.gastos.transferencias %}+ {{ m.gastos.transferencias | moeda }} em transferências{% else %}sem transferências{% endif %}</small></div>
+  <div class="tile"><span class="rotulo">Acordou, em média</span><strong>{{ m.sono.media if m.sono else '—' }}</strong>
+    <small>{{ m.sono.dias if m.sono else 0 }} dias anotados</small></div>
+  <div class="tile"><span class="rotulo">Episódios</span><strong>{{ m.episodios }}</strong>
+    <small>{{ m.series | length }} série{{ 's' if m.series | length != 1 }}</small></div>
+</div>
+
+<div class="grade-hoje">
+  <section class="cartao">
+    <h2>Treinos por semana</h2>
+    {% set ex = m.exercicio %}
+    {% if ex.total %}
+    {% if ex.legenda | length > 1 %}
+    <ul class="legenda">{% for nome, cls in ex.legenda %}<li><i class="{{ cls }}"></i>{{ nome }}</li>{% endfor %}</ul>
+    {% endif %}
+    <div class="grafico colunas" role="img" aria-label="Treinos por semana: {% for col in ex.colunas if col.total %}{{ col.rotulo }} {{ col.total }}; {% endfor %}">
+      <div class="grade">{% for mk in ex.marcas %}<span style="bottom: {{ mk.pct }}%"><em>{{ mk.v }}</em></span>{% endfor %}</div>
+      <div class="area">
+        {% for col in ex.colunas %}
+        <div class="col" tabindex="0" data-tip="{{ col.dica }}">
+          <div class="pilha">{% for s in col.segs %}<span class="seg {{ s.classe }}" style="height: {{ s.pct }}%"></span>{% endfor %}</div>
+          <span class="eixo-x">{{ col.rotulo if loop.index0 % ex.rotulo_a_cada == 0 else '' }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <details class="tabela"><summary>Ver tabela</summary>
+      <table><tr><th>Semana de</th>{% for nome, _ in ex.legenda %}<th>{{ nome }}</th>{% endfor %}<th>Total</th></tr>
+      {% for col in ex.colunas if col.total %}<tr><td>{{ col.rotulo }}</td>
+        {% for nome, cls in ex.legenda %}<td>{{ (col.segs | selectattr('classe', 'equalto', cls) | map(attribute='v') | first) or 0 }}</td>{% endfor %}
+        <td>{{ col.total }}</td></tr>{% endfor %}</table></details>
+    {% else %}<p class="vazio">Nenhum treino registrado no período.</p>{% endif %}
+  </section>
+
+  <section class="cartao">
+    <h2>Gastos por categoria <small>sem transferências</small></h2>
+    {% if m.gastos.barras %}
+    <ul class="barras">
+      {% for b in m.gastos.barras %}
+      <li tabindex="0" data-tip="{{ b.nome }}: {{ b.fmt }} ({{ (100 * b.v / m.gastos.total) | round | int }}% do total)">
+        <span class="nome">{{ b.nome }}</span>
+        <span class="trilho"><span class="valor-barra" style="width: {{ b.pct }}%"></span></span>
+        <span class="num">{{ b.fmt }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="vazio">Nenhum gasto registrado no período.</p>{% endif %}
+  </section>
+
+  <section class="cartao largo">
+    <h2>Hora de acordar</h2>
+    {% if m.sono %}
+    <div class="grafico linha-graf" role="img" aria-label="Hora de acordar: média {{ m.sono.media }} em {{ m.sono.dias }} dias">
+      <div class="grade">{% for mk in m.sono.marcas %}<span style="bottom: {{ mk.pct }}%"><em>{{ mk.v }}</em></span>{% endfor %}</div>
+      <div class="area">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <polyline points="{{ m.sono.linha }}" />
+        </svg>
+        {% for pt in m.sono.pontos %}
+        <span class="ponto" tabindex="0" data-tip="{{ pt.dica }}" style="left: {{ pt.x }}%; bottom: {{ pt.y }}%"></span>
+        {% endfor %}
+      </div>
+      <div class="eixo-x-linha"><span>{{ m.sono.inicio }}</span><span>{{ m.sono.fim }}</span></div>
+    </div>
+    <details class="tabela"><summary>Ver tabela</summary>
+      <table><tr><th>Dia</th><th>Acordou</th></tr>
+      {% for pt in m.sono.pontos | reverse %}{% set par = pt.dica.split(': acordou ') %}<tr><td>{{ par[0] }}</td><td>{{ par[1] }}</td></tr>{% endfor %}</table></details>
+    {% else %}<p class="vazio">Nenhuma hora de acordar registrada no período.</p>{% endif %}
+  </section>
+
+  <section class="cartao">
+    <h2>Séries <small>episódios no período</small></h2>
+    {% if m.series %}
+    <ul class="lista">{% for nome, n in m.series %}<li><span class="icone">📺</span><span><a href="/ir?q={{ nome | urlencode }}">{{ nome }}</a></span><span class="num direita">{{ n }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="vazio">Nenhum episódio registrado.</p>{% endif %}
+  </section>
+
+  <section class="cartao">
+    <h2>Leitura e filmes</h2>
+    {% if m.leitura or m.filmes %}
+    <ul class="lista">
+      {% for nome, n in m.leitura %}<li><span class="icone">📚</span><span><a href="/ir?q={{ nome | urlencode }}">{{ nome }}</a></span><span class="num direita">{{ n }} dia{{ 's' if n != 1 }}</span></li>{% endfor %}
+      {% for data, nome in m.filmes %}<li><span class="icone">🎬</span><span><a href="/ir?q={{ nome | urlencode }}">{{ nome }}</a></span><span class="num direita">{{ data | data_curta }}</span></li>{% endfor %}
+    </ul>
+    {% else %}<p class="vazio">Nada registrado.</p>{% endif %}
+  </section>
+</div>
+<p class="rodape">Dados do frontmatter de {{ m.dias_com_diario }} dias de diário. O Hermes registra as métricas quando você conta o que fez.</p>
+{% endblock %}

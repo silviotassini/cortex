@@ -1,0 +1,17 @@
+{% for b in blocos %}
+<section class="dia-linha">
+  <h2><a href="/ir?q={{ b.data }}">{{ b.data | data_longa }}</a> <small>{{ b.data | relativo }}</small></h2>
+  {% if b.resumo %}<p class="resumo">{{ b.resumo }}</p>{% endif %}
+  <ul class="lista eventos">
+    {% for i in b.itens %}
+    <li class="origem-{{ i.origem }}"><span class="hora">{{ i.hora or '' }}</span>
+      <span class="icone" title="{{ i.origem }}">{{ ICONES[i.origem] }}</span><span>{{ i.texto }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% else %}
+<p class="vazio">Nada registrado neste período.</p>
+{% endfor %}
+<button class="mais" hx-get="/linha?ate={{ proximo }}&{{ qs }}" hx-swap="outerHTML" hx-target="this">
+  Carregar as duas semanas anteriores
+</button>

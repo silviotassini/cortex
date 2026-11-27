@@ -1,0 +1,34 @@
+{% set terminado = o.status == 'concluido' %}
+<li class="obra-linha">
+  <span class="icone">{{ ICONES[o.tipo] }}</span>
+  <span class="obra-corpo"><a href="{{ o.nota_arquivo | link_nota }}">{{ o.titulo }}</a><br>
+    <small class="sutil">
+      {% if terminado %}terminado {{ o.fim | data_curta }} ✓
+      {% elif o.tipo == 'serie' and o.episodio %}T{{ o.temporada or 1 }}E{{ o.episodio }}{% if o.total_episodios %} de {{ o.total_episodios }}{% endif %}
+      {% elif o.progresso %}{{ o.progresso }}
+      {% elif o.inicio %}desde {{ o.inicio | data_curta }}{% endif %}
+    </small>
+    {% if o.tipo == 'serie' and o.episodio and o.total_episodios and not terminado %}
+      <span class="barra"><span style="width: {{ (100 * o.episodio / o.total_episodios) | round | int }}%"></span></span>
+    {% endif %}
+    {% if erro %}<small class="erro-texto">{{ erro }}</small>{% elif feito %}<small class="ok-texto">Registrado no diário de hoje.</small>{% endif %}
+  </span>
+  {% if not terminado %}
+  <span class="acoes">
+    {% set alvo = 'hx-target="closest li" hx-swap="outerHTML" hx-disabled-elt="this"' %}
+    {% if o.tipo == 'serie' and not (o.total_episodios and o.episodio and o.episodio >= o.total_episodios) %}
+      <button class="botao" hx-post="/acao/midia" hx-vals='{"caminho": {{ o.nota_arquivo | tojson }}, "acao": "episodio"}' {{ alvo | safe }}
+              title="Vi mais um episódio">+1 ep</button>
+    {% endif %}
+    {% if o.tipo == 'livro' %}
+      <form class="progresso" hx-post="/acao/midia" {{ alvo | safe }}>
+        <input type="hidden" name="caminho" value="{{ o.nota_arquivo }}"><input type="hidden" name="acao" value="progresso">
+        <input name="valor" inputmode="text" placeholder="pág. ou %" aria-label="Progresso de {{ o.titulo }}" size="7" required>
+        <button class="botao">ok</button>
+      </form>
+    {% endif %}
+    <button class="botao sutil-btn" hx-post="/acao/midia" hx-vals='{"caminho": {{ o.nota_arquivo | tojson }}, "acao": "terminei"}'
+            hx-confirm="Marcar “{{ o.titulo }}” como terminado hoje?" {{ alvo | safe }}>terminei</button>
+  </span>
+  {% endif %}
+</li>

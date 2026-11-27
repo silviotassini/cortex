@@ -1,0 +1,23 @@
+[project]
+name = "cortex"
+version = "0.1.0"
+description = "Segundo cérebro: índice do vault Obsidian + Google, MCP e web app"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.0",
+    "google-api-python-client>=2.202.0",
+    "google-auth-oauthlib>=1.5.0",
+    "jinja2>=3.1.6",
+    "markdown>=3.11.3",
+    "mcp>=1.10",
+    "ruamel-yaml>=0.18",
+    "sqlite-vec>=0.1.9",
+    "uvicorn>=0.30",
+]
+
+[project.scripts]
+cortex = "cortex.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

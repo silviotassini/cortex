@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titulo %}{% if q %}{{ q }} · {% endif %}Busca · cortex{% endblock %}
+{% block conteudo %}
+<h1>Busca</h1>
+<form class="busca-grande" action="/busca" method="get" role="search">
+  <input id="q" type="search" name="q" value="{{ q }}" autofocus autocomplete="off"
+         placeholder="Pergunte do seu jeito: “quando levei minha mãe ao médico”, “filmes de terror que quero ver”…"
+         hx-get="/busca" hx-trigger="input changed delay:350ms, search" hx-target="#resultados"
+         hx-include="[name='tipo']" hx-push-url="true" hx-indicator="#carregando">
+  <select name="tipo" hx-get="/busca" hx-target="#resultados" hx-include="#q" hx-push-url="true" aria-label="Tipo">
+    {% for v, r in [('', 'Tudo'), ('diario', 'Diário'), ('filme', 'Filmes'), ('serie', 'Séries'), ('livro', 'Livros'), ('projeto', 'Projetos')] %}
+    <option value="{{ v }}" {% if tipo == v %}selected{% endif %}>{{ r }}</option>
+    {% endfor %}
+  </select>
+  <span id="carregando" class="htmx-indicator">buscando…</span>
+</form>
+<div id="resultados">{% include "_resultados.html" %}</div>
+{% endblock %}

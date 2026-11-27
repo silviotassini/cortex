@@ -1,0 +1,13 @@
+[Unit]
+Description=cortex: web app (http://127.0.0.1:8765)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/Documentos/workspace/git/cortex
+ExecStart=%h/.local/bin/uv run --project %h/Documentos/workspace/git/cortex cortex web --porta 8765
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+[Install]
+WantedBy=default.target

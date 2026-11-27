@@ -1,0 +1,16 @@
+{% if r %}
+  {% if r.aviso %}<p class="aviso">{{ r.aviso }}</p>{% endif %}
+  {% for x in r.resultados %}
+  <a class="resultado" href="{{ x.nota | link_nota }}">
+    <div class="cab"><span class="icone">{{ ICONES.get(x.tipo, '·') }}</span>
+      <strong>{{ x.titulo }}</strong>
+      {% if x.secao and x.secao != x.titulo %}<span class="sutil">› {{ x.secao | replace('Acontecimentos · ', '') }}</span>{% endif %}
+      <span class="data">{{ x.data | data_curta }}</span></div>
+    <p>{{ x.trecho | replace('[[', '') | replace(']]', '') | truncate(260) }}</p>
+  </a>
+  {% else %}
+  <p class="vazio">Nada encontrado para “{{ q }}”.</p>
+  {% endfor %}
+{% elif q is defined and not q %}
+  <p class="vazio">Busca por texto e por significado em diário, entretenimento, projetos e estudos.</p>
+{% endif %}

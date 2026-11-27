@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block titulo %}Hoje · cortex{% endblock %}
+{% block conteudo %}
+<h1 class="dia">{{ h | data_longa }}</h1>
+
+<div class="grade-hoje">
+  <section class="cartao">
+    <h2>Agenda <small>hoje e amanhã</small></h2>
+    {% if eventos %}
+    <ul class="lista">
+      {% for e in eventos %}
+      <li><span class="hora">{{ e | hora_evento }}</span>
+          <span>{{ e.titulo }}{% if e.inicio[:10] > h %} <em class="sutil">· amanhã</em>{% endif %}
+          {% if e.local %}<br><small class="sutil">{{ e.local }}</small>{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="vazio">Nada na agenda.</p>{% endif %}
+    <p class="rodape">Google sincronizado {{ sinc or 'nunca' }}</p>
+  </section>
+
+  <section class="cartao">
+    <h2>Tarefas</h2>
+    {% set grupos = [('atrasadas', 'Atrasadas'), ('hoje', 'Hoje'), ('proximas', 'Próximos 7 dias')] %}
+    {% set alguma = namespace(v=false) %}
+    {% for chave, rotulo in grupos %}{% if tarefas[chave] %}{% set alguma.v = true %}
+      <h3 class="{{ 'alerta' if chave == 'atrasadas' }}">{{ rotulo }} <small>{{ tarefas[chave] | length }}</small></h3>
+      <ul class="lista tarefas">
+        {% for t in tarefas[chave] %}{% set contexto = chave %}{% include "_tarefa.html" %}{% endfor %}
+      </ul>
+    {% endif %}{% endfor %}
+    {% if not alguma.v %}<p class="vazio">Nenhuma tarefa para os próximos dias.</p>{% endif %}
+    {% if tarefas.sem_data %}<p class="rodape">+ {{ tarefas.sem_data | length }} sem data · <a href="/pendencias#tarefas">ver</a></p>{% endif %}
+  </section>
+
+  <section class="cartao largo">
+    <h2>Diário de hoje
+      {% if dia %}<a class="acao" href="{{ dia.nota | link_nota }}">abrir</a>{% endif %}</h2>
+    {% if dia %}
+      {% if dia.resumo %}<p class="resumo">{{ dia.resumo[0] }}</p>{% endif %}
+      {% if chips %}<div class="chips">{% for ch in chips %}<span class="chip">{{ ch }}</span>{% endfor %}</div>{% endif %}
+      {% if dia.acontecimentos %}
+      <ul class="lista eventos">
+        {% for e in dia.acontecimentos %}{% set p = e.split(' — ', 1) %}
+        <li><span class="hora">{{ p[0] }}</span><span>{{ p[1] }}</span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    {% else %}
+      <p class="vazio">Ainda não há registro hoje. Mande pelo Hermes ou abra o Obsidian.</p>
+    {% endif %}
+  </section>
+
+  <section class="cartao">
+    <h2>Em andamento</h2>
+    {% if andamento %}
+    <ul class="lista obras">
+      {% for o in andamento %}{% include "_obra.html" %}{% endfor %}
+    </ul>
+    {% else %}<p class="vazio">Nada em andamento.</p>{% endif %}
+  </section>
+
+  <section class="cartao">
+    <h2>Projetos ativos</h2>
+    <ul class="lista projetos">
+      {% for p in projetos %}
+      <li><span class="icone">◆</span><span><a href="{{ p.nota | link_nota }}">{{ p.titulo }}</a>
+        {% if p.prioridade == 'alta' %}<span class="pilula alta">alta</span>{% endif %}
+        {% if p.ultimo_registro %}<br><small class="sutil">{{ p.ultimo_registro | replace('[[', '') | replace(']]', '') | truncate(90) }}</small>{% endif %}</span></li>
+      {% else %}<li class="vazio">Nenhum projeto ativo.</li>{% endfor %}
+    </ul>
+  </section>
+
+  {% if neste_dia %}
+  <section class="cartao largo memoria">
+    <h2>Neste dia</h2>
+    <ul class="lista">
+      {% for m in neste_dia %}
+      <li><span class="hora">{{ m.rotulo }}</span>
+        <span><a href="{{ m.nota | link_nota }}">{{ m.data | data_curta }}</a> — {{ m.texto }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

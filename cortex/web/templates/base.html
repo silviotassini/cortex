@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block titulo %}cortex{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css?v={{ VERSAO_ESTATICOS }}">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icone-192.png">
+  <meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141416" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="cortex">
+  <script src="/static/htmx.min.js?v={{ VERSAO_ESTATICOS }}" defer></script>
+</head>
+<body>
+  {% set abas = [
+    ('hoje', '/', 'Hoje', '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'),
+    ('linha', '/linha', 'Linha do tempo', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    ('estante', '/estante', 'Estante', '<path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 4.6l3.8 1-3.9 14.8-3.8-1z"/>'),
+    ('metricas', '/metricas', 'Métricas', '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+    ('pendencias', '/pendencias', 'Pendências', '<path d="M9 11l2.5 2.5L16 9"/><rect x="3" y="3" width="18" height="18" rx="4"/>'),
+  ] %}
+  <header class="topo">
+    <a class="marca" href="/">cortex</a>
+    <nav class="abas-nav" aria-label="Seções">
+      {% for chave, href, rotulo, icone in abas %}
+      <a href="{{ href }}" {% if pagina == chave %}aria-current="page"{% endif %}>
+        <svg class="icone-aba" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icone | safe }}</svg>
+        <span>{{ rotulo if chave != 'linha' else 'Linha' }}<span class="so-desktop">{{ ' do tempo' if chave == 'linha' }}</span></span>
+        {% if chave == 'pendencias' and n_pendencias %}<b class="contador" aria-label="{{ n_pendencias }} pendências">{{ n_pendencias }}</b>{% endif %}
+      </a>
+      {% endfor %}
+    </nav>
+    <form class="busca-topo" action="/busca" method="get" role="search">
+      <input type="search" name="q" placeholder="Buscar no segundo cérebro…" aria-label="Buscar" value="{{ q or '' }}" enterkeyhint="search">
+    </form>
+  </header>
+  <main>{% block conteudo %}{% endblock %}</main>
+  <div id="dica" role="tooltip" hidden></div>
+  <script>
+    document.addEventListener('keydown', e => {
+      if (e.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
+        e.preventDefault(); document.querySelector('#q, .busca-topo input')?.focus();
+      }
+    });
+    // dicas dos gráficos: passar o mouse, focar com o teclado ou tocar
+    (() => {
+      const dica = document.getElementById('dica');
+      let atual = null;
+      const mostrar = el => {
+        atual = el; dica.textContent = el.dataset.tip; dica.hidden = false;
+        const r = el.getBoundingClientRect(), d = dica.getBoundingClientRect();
+        const x = Math.min(Math.max(8, r.left + r.width / 2 - d.width / 2), innerWidth - d.width - 8);
+        const y = r.top - d.height - 8 < 8 ? r.bottom + 8 : r.top - d.height - 8;
+        dica.style.transform = `translate(${x}px, ${y}px)`;
+      };
+      const esconder = () => { atual = null; dica.hidden = true; };
+      document.addEventListener('pointerover', e => { const el = e.target.closest('[data-tip]'); if (el && e.pointerType === 'mouse') mostrar(el); });
+      document.addEventListener('pointerout', e => { if (e.pointerType === 'mouse' && e.target.closest('[data-tip]')) esconder(); });
+      document.addEventListener('focusin', e => { const el = e.target.closest('[data-tip]'); el ? mostrar(el) : esconder(); });
+      document.addEventListener('pointerup', e => {
+        if (e.pointerType === 'mouse') return;
+        const el = e.target.closest('[data-tip]'); el && el !== atual ? mostrar(el) : esconder();
+      });
+      addEventListener('scroll', esconder, { passive: true });
+    })();
+  </script>
+</body>
+</html>
