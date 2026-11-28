@@ -170,6 +170,69 @@ def dados_metricas(cn, p: str) -> dict:
             "leitura": sorted(leituras.items(), key=lambda x: -x[1]), "filmes": filmes}
 
 
+# ---------------------------------------------------------------- Métricas: listas detalhadas
+
+def _dias_do_periodo(cn, p: str):
+    d0, d1, rotulo = periodo(p)
+    dias = [(r["data"], r["caminho"], json.loads(r["fm"])) for r in cn.execute(
+        "SELECT data, caminho, fm FROM notas WHERE tipo = 'diario' AND data BETWEEN ? AND ? "
+        "ORDER BY data DESC", (d0, d1))]
+    if dias and dias[-1][0] > d0:
+        d0 = dias[-1][0]
+    return d0, d1, rotulo, dias
+
+
+def _chave_hora(item: dict) -> str:
+    return str(item.get("hora") or "")
+
+
+def lista_treinos(cn, p: str) -> dict:
+    """Todos os treinos do período (mesmo recorte do card), do mais recente ao mais antigo."""
+    d0, d1, rotulo, dias = _dias_do_periodo(cn, p)
+    itens = []
+    resumo = defaultdict(lambda: {"n": 0, "km": 0.0, "min": 0})
+    for data, caminho, fm in dias:
+        for e in sorted(fm.get("exercicio") or [], key=_chave_hora, reverse=True):
+            nome = NOMES_EXERCICIO.get(e.get("tipo"), e.get("tipo") or "—")
+            km, mins = e.get("distancia_km"), e.get("duracao_min")
+            itens.append({"data": data, "caminho": caminho, "hora": str(e.get("hora") or ""), "tipo": nome,
+                          "km": num(km) if km else "", "min": mins or "", "obs": e.get("obs") or ""})
+            r = resumo[nome]
+            r["n"] += 1
+            r["km"] += km or 0
+            r["min"] += mins or 0
+    resumo_l = [{"tipo": t, "n": r["n"], "km": num(round(r["km"], 2)) if r["km"] else "",
+                 "min": r["min"] or ""} for t, r in sorted(resumo.items(), key=lambda x: -x[1]["n"])]
+    return {"d0": d0, "d1": d1, "rotulo": rotulo, "itens": itens, "resumo": resumo_l}
+
+
+def lista_gastos(cn, p: str) -> dict:
+    """Todos os gastos do período; transferências aparecem marcadas e fora do total, como no card."""
+    d0, d1, rotulo, dias = _dias_do_periodo(cn, p)
+    itens = []
+    cats = defaultdict(lambda: {"n": 0, "v": 0.0})
+    total = transferencias = 0.0
+    for data, caminho, fm in dias:
+        for g in sorted(fm.get("gastos") or [], key=_chave_hora, reverse=True):
+            v = g.get("valor") or 0
+            cat = g.get("categoria") or "outros"
+            transf = cat == "transferencia"
+            nome_cat = "Transferência" if transf else NOMES_CATEGORIA.get(cat, cat)
+            itens.append({"data": data, "caminho": caminho, "hora": str(g.get("hora") or ""),
+                          "descricao": g.get("descricao") or "", "categoria": nome_cat, "valor": moeda(v),
+                          "transferencia": transf})
+            if transf:
+                transferencias += v
+            else:
+                total += v
+                cats[nome_cat]["n"] += 1
+                cats[nome_cat]["v"] += v
+    resumo = [{"categoria": k, "n": r["n"], "valor": moeda(r["v"])}
+              for k, r in sorted(cats.items(), key=lambda x: -x[1]["v"])]
+    return {"d0": d0, "d1": d1, "rotulo": rotulo, "itens": itens, "resumo": resumo,
+            "total": moeda(total), "transferencias": moeda(transferencias) if transferencias else ""}
+
+
 # ---------------------------------------------------------------- Pendências
 
 DATA_LINK = re.compile(r"(\d{4}-\d{2}-\d{2})")

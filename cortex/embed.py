@@ -1,12 +1,16 @@
-"""Cliente de embeddings para endpoints compatíveis com OpenAI (Ollama, vLLM…)."""
+"""Cliente de embeddings para endpoints compatíveis com OpenAI (Ollama, vLLM, NIM…)."""
 
 from __future__ import annotations
 
 import json
 import os
+import ssl
+import urllib.error
 import urllib.request
 
-from .config import EMBED_KEY_ENV, EMBED_MODEL, EMBED_URL
+from .config import EMBED_CA, EMBED_KEY_ENV, EMBED_MODEL, EMBED_URL
+
+_SSL = ssl.create_default_context(cafile=EMBED_CA) if EMBED_CA else None
 
 
 class EmbedIndisponivel(Exception):
@@ -20,17 +24,29 @@ def _prefixo(texto: str, consulta: bool) -> str:
     return texto
 
 
+def _extras(consulta: bool) -> dict:
+    # Nemotron Embed (NIM): distingue pergunta (query) de trecho indexado (passage).
+    if "nemotron" in EMBED_MODEL.lower():
+        return {"input_type": "query" if consulta else "passage", "modality": "text",
+                "embedding_type": "float", "encoding_format": "float"}
+    return {}
+
+
 def embed(textos: list[str], consulta: bool = False, timeout: int = 120) -> list[list[float]]:
     if not textos:
         return []
-    corpo = json.dumps({"model": EMBED_MODEL, "input": [_prefixo(t, consulta) for t in textos]}).encode()
+    corpo = json.dumps({"model": EMBED_MODEL, "input": [_prefixo(t, consulta) for t in textos],
+                        **_extras(consulta)}).encode()
     headers = {"Content-Type": "application/json"}
     if EMBED_KEY_ENV and os.environ.get(EMBED_KEY_ENV):
         headers["Authorization"] = f"Bearer {os.environ[EMBED_KEY_ENV]}"
     req = urllib.request.Request(f"{EMBED_URL.rstrip('/')}/embeddings", data=corpo, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with urllib.request.urlopen(req, timeout=timeout, context=_SSL) as r:
             dados = json.load(r)["data"]
-    except Exception as e:  # servidor fora do ar, modelo ausente…
+    except urllib.error.HTTPError as e:
+        detalhe = e.read()[:300].decode(errors="replace")
+        raise EmbedIndisponivel(f"{EMBED_URL} ({EMBED_MODEL}): HTTP {e.code} {detalhe}") from e
+    except Exception as e:  # servidor fora do ar, modelo ausente, certificado…
         raise EmbedIndisponivel(f"{EMBED_URL} ({EMBED_MODEL}): {e}") from e
     return [d["embedding"] for d in sorted(dados, key=lambda d: d["index"])]

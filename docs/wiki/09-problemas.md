@@ -7,7 +7,7 @@
 | Hermes grava só o texto, sem métrica | sessão antiga do Telegram | `/new` no Telegram; conferir em Pendências; lançar com `cortex.diario` |
 | Ícones/estilo deformados na web | CSS antigo em cache | Ctrl+Shift+R (já há versão nos estáticos desde 284e600) |
 | `pop-os.….ts.net` não abre | `tailscale serve` não configurado | `sudo tailscale set --operator=$USER` e `deploy/celular.sh`; celular com Tailscale ligado |
-| Busca sem resultados "por significado" | Ollama desligado | `ollama serve` / `systemctl status ollama`; depois `cortex atualizar` |
+| Busca sem resultados "por significado" | DGX02 inacessível (Tailscale/STPCIFS241 fora, chave, CA) | `tailscale status`; `ip route show table 52 \| grep 10.39`; ler o `aviso` da busca; depois `cortex atualizar` |
 | Agenda/tarefas desatualizadas | token Google inválido | ver saída de `cortex atualizar`; reautorizar pelo auto-gct |
 | Nota nova não aparece | índice com até 60 s / 10 min | recarregar; ou `cortex atualizar` |
 | Validador acusa erro | frontmatter editado à mão | `uv run python -m cortex.schema` mostra arquivo e campo |

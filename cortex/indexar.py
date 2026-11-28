@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 from . import db
-from .config import IGNORAR_PASTAS, IGNORAR_SUFIXOS, VAULT
+from .config import EMBED_MODEL, EMBED_URL, IGNORAR_PASTAS, IGNORAR_SUFIXOS, VAULT
 from .embed import EmbedIndisponivel, embed
 from .vault import ler
 
@@ -212,6 +212,16 @@ def indexar_vault(con, forcar: bool = False) -> dict:
 
 
 def gerar_vetores(con) -> dict:
+    # Trocou o modelo de embedding: vetores antigos não são comparáveis, refaz todos.
+    modelo = f"{EMBED_URL} {EMBED_MODEL}"
+    anterior = db.meta_get(con, "embed_modelo")
+    if anterior != modelo:
+        if anterior is not None or db.tem_vetores(con):
+            con.execute("DROP TABLE IF EXISTS trechos_vec")
+            con.execute("DELETE FROM meta WHERE chave = 'embed_dim'")
+            con.execute("UPDATE trechos SET vetor_ok = 0")
+        db.meta_set(con, "embed_modelo", modelo)
+        con.commit()
     pendentes = con.execute(
         "SELECT t.id, n.titulo, t.secao, t.texto FROM trechos t JOIN notas n ON n.id = t.nota_id "
         "WHERE t.vetor_ok = 0 ORDER BY t.id").fetchall()

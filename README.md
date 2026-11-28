@@ -24,9 +24,9 @@ uv run cortex web                              # web app em http://127.0.0.1:876
 deploy/instalar.sh                             # systemd --user: timer de 10 min + web app sempre de pé
 ```
 
-Banco: `~/.local/share/cortex/cerebro.db` (CORTEX_DB). Embeddings: Ollama `embeddinggemma`
-em `http://127.0.0.1:11434/v1` (CORTEX_EMBED_URL / CORTEX_EMBED_MODEL / CORTEX_EMBED_KEY_ENV para
-outro servidor compatível com OpenAI). Google: token do auto-gct (CORTEX_GOOGLE_TOKEN), só leitura.
+Banco: `~/.local/share/cortex/cerebro.db` (CORTEX_DB). Embeddings: Nemotron-3.5-Embed na DGX02
+(`https://10.39.107.246/v1`, via rota Tailscale do STPCIFS241), configurado em `~/.config/cortex/env`
+(fora do git: URL, modelo, CA e chave). Sem esse arquivo o padrão é o Ollama local `embeddinggemma`. Google: token do auto-gct (CORTEX_GOOGLE_TOKEN), só leitura.
 
 ### No celular
 

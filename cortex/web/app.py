@@ -305,6 +305,18 @@ def metricas(request: Request, p: str = "30"):
     return render(request, "metricas.html", m=v2.dados_metricas(con(), p), p=p, periodos=v2.PERIODOS)
 
 
+@app.get("/metricas/treinos", response_class=HTMLResponse)
+def metricas_treinos(request: Request, p: str = "30"):
+    p = p if p in v2.PERIODOS else "30"
+    return render(request, "metricas_treinos.html", m=v2.lista_treinos(con(), p), p=p, periodos=v2.PERIODOS)
+
+
+@app.get("/metricas/gastos", response_class=HTMLResponse)
+def metricas_gastos(request: Request, p: str = "30"):
+    p = p if p in v2.PERIODOS else "30"
+    return render(request, "metricas_gastos.html", m=v2.lista_gastos(con(), p), p=p, periodos=v2.PERIODOS)
+
+
 @app.get("/pendencias", response_class=HTMLResponse)
 def pendencias(request: Request):
     return render(request, "pendencias.html", pend=v2.pendencias(con()))

@@ -30,7 +30,7 @@ uv run cortex atualizar --forcar                   # se mudou o indexador/trecho
 ## Banco
 
 - `~/.local/share/cortex/cerebro.db` — é **descartável**: tudo vem do vault e do Google.
-- Recriar do zero: apague o arquivo e rode `uv run cortex atualizar` (com Ollama ligado; ~1–2 min).
+- Recriar do zero: apague o arquivo e rode `uv run cortex atualizar` (com o servidor de embeddings acessível; ~25 s).
 - Tabelas: `notas`, `trechos`, `trechos_fts` (FTS5), `trechos_vec` (sqlite-vec), `eventos`
   (linhas do diário), `g_eventos`, `g_tarefas`, `meta`.
 
@@ -38,17 +38,24 @@ uv run cortex atualizar --forcar                   # se mudou o indexador/trecho
 
 | Serviço | Checar |
 |---|---|
-| Ollama + `embeddinggemma` | `curl -s localhost:11434/api/tags` · `ollama pull embeddinggemma` |
+| Nemotron Embed (DGX02) | `curl --cacert ~/dgx-spif/dgx-cluster-rootCA.pem -o /dev/null -w '%{http_code}\n' https://10.39.107.246/v1/models` (401 sem chave = acessível) |
 | Token Google (auto-gct) | se expirar sem renovar: rode o auto-gct para reautorizar |
 | Tailscale | `tailscale status` · `tailscale serve status` |
 
-Sem Ollama a busca por texto continua funcionando (`aviso` na resposta); vetores são gerados depois.
+Sem o servidor de embeddings a busca por texto continua funcionando (`aviso` na resposta); vetores são gerados depois.
 
-Trocar o servidor de embeddings (outro endpoint compatível com OpenAI):
+Servidor de embeddings: `~/.config/cortex/env` (permissão 600, fora do git; lido por CLI, web e MCP;
+variáveis do ambiente têm precedência; `CORTEX_ENV_FILE` troca o caminho):
 ```bash
-export CORTEX_EMBED_URL=http://servidor:8000/v1 CORTEX_EMBED_MODEL=modelo CORTEX_EMBED_KEY_ENV=NOME_DA_VAR_COM_CHAVE
-uv run cortex atualizar --forcar     # dimensão diferente recria a tabela de vetores
+CORTEX_EMBED_URL=https://10.39.107.246/v1
+CORTEX_EMBED_MODEL=nvidia/Nemotron-3.5-Embed-1B-BF16
+CORTEX_EMBED_CA=~/dgx-spif/dgx-cluster-rootCA.pem   # CA própria do cluster
+CORTEX_EMBED_KEY_ENV=CORTEX_EMBED_KEY
+CORTEX_EMBED_KEY=<chave de embedding>
 ```
+Ao trocar URL ou modelo, o próximo `cortex atualizar` apaga os vetores antigos e refaz todos
+(`meta.embed_modelo`). Para o Nemotron o cliente envia `input_type` query/passage. Voltar ao Ollama:
+comente as linhas do arquivo.
 
 Outras variáveis: `CORTEX_VAULT`, `CORTEX_DB`, `CORTEX_DADOS`, `CORTEX_GOOGLE_TOKEN`.
 

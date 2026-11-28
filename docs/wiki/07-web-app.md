@@ -11,6 +11,8 @@ Roda como `cortex-web.service` (systemd `--user`). Tema claro/escuro segue o sis
 | Linha do tempo | `/linha` | diário, obras começadas/terminadas, agenda e tarefas concluídas, dia a dia; filtros por tipo; "carregar mais" busca 2 semanas anteriores |
 | Estante | `/estante` | filmes, séries e livros em cartões por status; filtros por tipo e status |
 | Métricas | `/metricas?p=30\|90\|mes\|tudo` | treinos, gastos, média de acordar, episódios; treinos por semana (colunas por modalidade); gastos por categoria (sem transferências); hora de acordar; séries, leitura e filmes do período. Cada gráfico tem "Ver tabela" e dica ao passar o mouse/tocar |
+| Treinos | `/metricas/treinos?p=…` | aberta pelo card Treinos: todos os treinos do período (dia, hora, modalidade, distância, duração, obs) e resumo por modalidade; o dia leva à nota do diário |
+| Gastos | `/metricas/gastos?p=…` | aberta pelo card Gastos: total por categoria (sem transferências) e todos os lançamentos do período, transferências marcadas à parte |
 | Pendências | `/pendencias` | tarefas atrasadas e sem data; métricas que parecem faltar (30 dias); obras paradas há 21+ dias; terminadas sem nota; dias sem diário (14 dias); projetos ativos sem registro há 30+ dias |
 | Busca | `/busca?q=` | resultados enquanto digita (tecla `/` foca a busca) |
 | Nota | `/nota/<caminho>` | markdown renderizado, wikilinks clicáveis, propriedades, "Citada em", link "abrir no Obsidian" |

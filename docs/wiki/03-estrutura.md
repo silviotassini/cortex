@@ -11,7 +11,7 @@ cortex/
 │   ├── schema.py              schema canônico + validador (`python -m cortex.schema`)
 │   ├── diario.py              grava métricas no frontmatter do diário (`python -m cortex.diario`)
 │   ├── db.py                  esquema SQLite, conexão, migrações leves
-│   ├── embed.py               cliente de embeddings (OpenAI-compatível; padrão Ollama)
+│   ├── embed.py               cliente de embeddings (OpenAI-compatível; Nemotron na DGX02 via ~/.config/cortex/env)
 │   ├── indexar.py             indexação incremental, trechos, vetores
 │   ├── google_sync.py         cópia da Agenda/Tarefas; concluir/reabrir tarefa
 │   ├── consultas.py           buscar, ler_nota, diario, metricas, agenda, tarefas, linha do tempo…

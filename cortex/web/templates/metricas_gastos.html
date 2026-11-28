@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titulo %}Gastos · Métricas · cortex{% endblock %}
+{% block conteudo %}
+<a class="voltar" href="/metricas?p={{ p }}">‹ Métricas</a>
+<h1>Gastos <small>{{ m.d0 | data_curta }} – {{ m.d1 | data_curta }}</small></h1>
+<nav class="abas">
+  {% for chave, (rotulo, _) in periodos.items() %}
+  <a href="/metricas/gastos?p={{ chave }}" {% if p == chave %}aria-current="page"{% endif %}>{{ rotulo }}</a>
+  {% endfor %}
+</nav>
+
+{% if m.itens %}
+<div class="grade-hoje">
+  <section class="cartao">
+    <h2>Por categoria <small>sem transferências</small></h2>
+    <table class="tabela-lista">
+      <thead><tr><th>Categoria</th><th class="num">Lançamentos</th><th class="num">Total</th></tr></thead>
+      <tbody>{% for r in m.resumo %}<tr><td>{{ r.categoria }}</td><td class="num">{{ r.n }}</td><td class="num">{{ r.valor }}</td></tr>{% endfor %}</tbody>
+      <tfoot><tr><td>Total</td><td class="num">{{ m.resumo | sum(attribute='n') }}</td><td class="num">{{ m.total }}</td></tr></tfoot>
+    </table>
+    {% if m.transferencias %}<p class="rodape">+ {{ m.transferencias }} em transferências (não contam como consumo).</p>{% endif %}
+  </section>
+</div>
+
+<section class="cartao" style="margin-top: 1rem">
+  <h2>Lançamentos <small>{{ m.itens | length }}</small></h2>
+  <table class="tabela-lista">
+    <thead><tr><th>Dia</th><th class="opcional">Hora</th><th>Descrição</th><th class="opcional">Categoria</th><th class="num">Valor</th></tr></thead>
+    <tbody>
+    {% for g in m.itens %}
+    <tr{% if g.transferencia %} class="transf"{% endif %}>
+      <td class="data"><a href="{{ g.caminho | link_nota }}">{{ g.data | data_curta }}</a></td>
+      <td class="opcional">{{ g.hora or '—' }}</td>
+      <td>{{ g.descricao or '—' }}{% if g.transferencia %} <span class="etiqueta">transferência</span>{% endif %}</td>
+      <td class="opcional">{{ g.categoria }}</td>
+      <td class="num">{{ g.valor }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% else %}
+<p class="vazio">Nenhum gasto registrado no período.</p>
+{% endif %}
+{% endblock %}

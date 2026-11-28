@@ -17,7 +17,7 @@ interface limpa e leve** (web app).
 | Decisão | Motivo |
 |---|---|
 | O vault Obsidian continua sendo a fonte da verdade | Tudo já estava lá; o cortex só lê e indexa. Se o índice sumir, é só reindexar. |
-| **Dados não saem para APIs externas** | Pedido explícito: no máximo vão ao computador do serviço (dgx01). Como o dgx01/dgx02 só servem modelos de chat (sem embeddings), os embeddings rodam no **Ollama local** com `embeddinggemma`. |
+| **Dados não saem para APIs externas** | Pedido explícito: no máximo vão ao computador do serviço (dgx01). Os embeddings rodam no **Nemotron da DGX02** (desde 2026-11-28; antes, Ollama local). |
 | Métricas no **frontmatter** do diário (opção B) + **regex** como rede de segurança (opção C) | Dado estruturado permite somar e comparar com precisão; o regex aponta o que o diário menciona mas não foi gravado. |
 | Métricas acompanhadas: sono, exercício, gastos, leitura, humor, filmes, séries | Escolha do Silvio. |
 | **Kanban eliminado** | Projetos viraram notas em `04-Projetos`; tarefas ficam no Google Tarefas. |
@@ -54,7 +54,7 @@ interface limpa e leve** (web app).
                                    ▲ celular: https://pop-os.tail81cce4.ts.net (Tailscale)
 ```
 
-- **Embeddings:** Ollama em `http://127.0.0.1:11434/v1`, modelo `embeddinggemma` (768 dimensões).
+- **Embeddings:** Nemotron-3.5-Embed-1B na DGX02 (`https://10.39.107.246/v1`, 2048 dimensões), via `~/.config/cortex/env`. Antes (até 2026-11-28): Ollama local `embeddinggemma` (768), ainda o padrão sem o arquivo.
   Prefixos usados: consulta `task: search result | query: …`, documento `title: none | text: …`.
 - **Busca híbrida:** FTS5 (palavras, sem acento) + vetores (significado), fundidas por
   *Reciprocal Rank Fusion* (k = 60); devolve o melhor trecho por nota.

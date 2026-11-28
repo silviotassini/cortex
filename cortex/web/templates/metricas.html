@@ -9,10 +9,10 @@
 </nav>
 
 <div class="tiles">
-  <div class="tile"><span class="rotulo">Treinos</span><strong>{{ m.exercicio.total }}</strong>
-    <small>{% for t, km in m.exercicio.km.items() %}{{ t | lower }} {{ km }} km{{ ' · ' if not loop.last }}{% else %}sem distância anotada{% endfor %}</small></div>
-  <div class="tile"><span class="rotulo">Gastos</span><strong>{{ m.gastos.total | moeda }}</strong>
-    <small>{% if m.gastos.transferencias %}+ {{ m.gastos.transferencias | moeda }} em transferências{% else %}sem transferências{% endif %}</small></div>
+  <a class="tile tile-link" href="/metricas/treinos?p={{ p }}" title="Ver todos os treinos do período"><span class="rotulo">Treinos <span class="seta" aria-hidden="true">›</span></span><strong>{{ m.exercicio.total }}</strong>
+    <small>{% for t, km in m.exercicio.km.items() %}{{ t | lower }} {{ km }} km{{ ' · ' if not loop.last }}{% else %}sem distância anotada{% endfor %}</small></a>
+  <a class="tile tile-link" href="/metricas/gastos?p={{ p }}" title="Ver todos os gastos do período"><span class="rotulo">Gastos <span class="seta" aria-hidden="true">›</span></span><strong>{{ m.gastos.total | moeda }}</strong>
+    <small>{% if m.gastos.transferencias %}+ {{ m.gastos.transferencias | moeda }} em transferências{% else %}sem transferências{% endif %}</small></a>
   <div class="tile"><span class="rotulo">Acordou, em média</span><strong>{{ m.sono.media if m.sono else '—' }}</strong>
     <small>{{ m.sono.dias if m.sono else 0 }} dias anotados</small></div>
   <div class="tile"><span class="rotulo">Episódios</span><strong>{{ m.episodios }}</strong>

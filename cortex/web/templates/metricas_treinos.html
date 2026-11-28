@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block titulo %}Treinos · Métricas · cortex{% endblock %}
+{% block conteudo %}
+<a class="voltar" href="/metricas?p={{ p }}">‹ Métricas</a>
+<h1>Treinos <small>{{ m.d0 | data_curta }} – {{ m.d1 | data_curta }}</small></h1>
+<nav class="abas">
+  {% for chave, (rotulo, _) in periodos.items() %}
+  <a href="/metricas/treinos?p={{ chave }}" {% if p == chave %}aria-current="page"{% endif %}>{{ rotulo }}</a>
+  {% endfor %}
+</nav>
+
+{% if m.itens %}
+<div class="tiles">
+  <div class="tile"><span class="rotulo">Treinos</span><strong>{{ m.itens | length }}</strong>
+    <small>{{ m.resumo | length }} modalidade{{ 's' if m.resumo | length != 1 }}</small></div>
+  {% for r in m.resumo[:3] %}
+  <div class="tile"><span class="rotulo">{{ r.tipo }}</span><strong>{{ r.n }}</strong>
+    <small>{% if r.km %}{{ r.km }} km{% endif %}{% if r.km and r.min %} · {% endif %}{% if r.min %}{{ r.min }} min{% endif %}{% if not r.km and not r.min %}sem distância anotada{% endif %}</small></div>
+  {% endfor %}
+</div>
+
+<section class="cartao">
+  <table class="tabela-lista">
+    <thead><tr><th>Dia</th><th class="opcional">Hora</th><th>Modalidade</th><th class="num">Distância</th>
+      <th class="num opcional">Duração</th><th class="opcional">Observação</th></tr></thead>
+    <tbody>
+    {% for t in m.itens %}
+    <tr>
+      <td class="data"><a href="{{ t.caminho | link_nota }}">{{ t.data | data_curta }}</a></td>
+      <td class="opcional">{{ t.hora or '—' }}</td>
+      <td>{{ t.tipo }}</td>
+      <td class="num">{{ t.km ~ ' km' if t.km else '—' }}</td>
+      <td class="num opcional">{{ t.min ~ ' min' if t.min else '—' }}</td>
+      <td class="opcional sutil">{{ t.obs }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% else %}
+<p class="vazio">Nenhum treino registrado no período.</p>
+{% endif %}
+{% endblock %}
