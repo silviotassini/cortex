@@ -30,6 +30,7 @@ Teste: `hermes mcp test cortex`. Depois de mudar o config, reinicie o gateway do
 | `agenda(de?, ate?)` | eventos do Google (cópia local) | "o que tenho amanhã?" |
 | `tarefas(pendentes?, ate?)` | Google Tarefas | "tarefas atrasadas?" |
 | `linha_do_tempo(de?, ate?)` | diário + obras + agenda + tarefas concluídas | "o que aconteceu dia 12?" |
+| `perguntar(pergunta, tipo?, de?, ate?)` | resposta pronta do GLM (RAG) com fontes numeradas | redundante para o Hermes, que já roda no GLM: ele prefere `buscar` + `ler_nota` |
 | `reindexar(google?)` | força atualização do índice | — |
 
 Datas aceitam `YYYY-MM-DD`, `hoje`, `ontem`, `amanha` e `YYYY-MM` (mês inteiro).

@@ -149,6 +149,23 @@ main { max-width: 1120px; margin: 0 auto; padding: 1.5rem 16px 4rem; }
 .resultado .data { margin-left: auto; color: var(--sutil); font-size: 0.82rem; }
 .resultado p { margin: 0.3rem 0 0; color: var(--sutil); font-size: 0.9rem; white-space: pre-line; }
 .aviso { background: var(--acento-fraco); border-radius: 8px; padding: 0.5rem 0.8rem; font-size: 0.88rem; }
+.aviso.erro { background: color-mix(in srgb, var(--alerta) 14%, transparent); }
+.perguntar-btn { font-size: 0.9rem; padding: 0.6rem 0.9rem; }
+.pensando { margin: 0 0 1rem; }
+.htmx-indicator.pensando { display: none; }
+.htmx-request.htmx-indicator.pensando { display: block; }
+.resposta { margin-bottom: 1.25rem; border-color: var(--acento); }
+.texto-resposta { line-height: 1.55; }
+.texto-resposta p { margin: 0.4rem 0; }
+.texto-resposta ul, .texto-resposta ol { margin: 0.4rem 0; padding-left: 1.3rem; }
+a.cita { font-size: 0.72rem; font-weight: 600; vertical-align: super; line-height: 0; padding: 0 0.15rem;
+  margin: 0 0.05rem; border-radius: 4px; background: var(--acento-fraco); }
+a.cita:hover { text-decoration: none; filter: brightness(0.95); }
+.fontes { margin-top: 0.6rem; font-size: 0.88rem; }
+.fontes summary { cursor: pointer; color: var(--acento); }
+.fontes ol { margin: 0.4rem 0 0; padding-left: 1.4rem; }
+.fontes li { padding: 0.15rem 0; }
+.fontes li.citada a { font-weight: 600; }
 
 /* nota */
 .nota-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1.5rem; align-items: start; }

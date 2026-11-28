@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import ssl
 import urllib.error
 import urllib.request
@@ -15,6 +16,21 @@ _SSL = ssl.create_default_context(cafile=EMBED_CA) if EMBED_CA else None
 
 class EmbedIndisponivel(Exception):
     pass
+
+
+def resumo_http(e: urllib.error.HTTPError) -> str:
+    """'HTTP 401 Authorization Required' em vez da página HTML inteira do proxy."""
+    corpo = e.read(2000).decode(errors="replace")
+    try:
+        erro = json.loads(corpo)
+        erro = erro.get("error", erro) if isinstance(erro, dict) else erro
+        msg = erro.get("message") if isinstance(erro, dict) else str(erro)
+    except ValueError:
+        m = re.search(r"<title>(.*?)</title>", corpo, re.S | re.I)
+        msg = m.group(1) if m else re.sub(r"<[^>]+>", " ", corpo)
+    msg = " ".join(str(msg or "").split())
+    msg = msg.removeprefix(str(e.code)).strip()[:160]  # "401 Authorization Required" → sem repetir o código
+    return f"HTTP {e.code} {msg}".strip()
 
 
 def _prefixo(texto: str, consulta: bool) -> str:
@@ -45,8 +61,7 @@ def embed(textos: list[str], consulta: bool = False, timeout: int = 120) -> list
         with urllib.request.urlopen(req, timeout=timeout, context=_SSL) as r:
             dados = json.load(r)["data"]
     except urllib.error.HTTPError as e:
-        detalhe = e.read()[:300].decode(errors="replace")
-        raise EmbedIndisponivel(f"{EMBED_URL} ({EMBED_MODEL}): HTTP {e.code} {detalhe}") from e
+        raise EmbedIndisponivel(f"{EMBED_URL} ({EMBED_MODEL}): {resumo_http(e)}") from e
     except Exception as e:  # servidor fora do ar, modelo ausente, certificado…
         raise EmbedIndisponivel(f"{EMBED_URL} ({EMBED_MODEL}): {e}") from e
     return [d["embedding"] for d in sorted(dados, key=lambda d: d["index"])]

@@ -12,7 +12,12 @@
     <option value="{{ v }}" {% if tipo == v %}selected{% endif %}>{{ r }}</option>
     {% endfor %}
   </select>
+  <button type="button" class="botao perguntar-btn" hx-get="/perguntar" hx-include="#q, [name='tipo']"
+          hx-target="#resposta" hx-indicator="#pensando" hx-disabled-elt="this"
+          title="O GLM lê os trechos encontrados e responde citando as notas">Perguntar ao GLM</button>
   <span id="carregando" class="htmx-indicator">buscando…</span>
 </form>
+<div id="resposta">{% if resp %}{% include "_resposta.html" %}{% endif %}</div>
+<p id="pensando" class="htmx-indicator pensando">O GLM está lendo as notas e escrevendo a resposta… (pode levar até um minuto)</p>
 <div id="resultados">{% include "_resultados.html" %}</div>
 {% endblock %}

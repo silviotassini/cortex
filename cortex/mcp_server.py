@@ -105,6 +105,16 @@ def linha_do_tempo(de: str | None = None, ate: str | None = None) -> dict:
 
 
 @mcp.tool()
+def perguntar(pergunta: str, tipo: str | None = None, de: str | None = None, ate: str | None = None) -> dict:
+    """Responde uma pergunta aberta sobre o vault em texto pronto, com fontes numeradas: a busca híbrida
+    escolhe os trechos e o GLM (DGX01) escreve a resposta. Útil para clientes sem modelo próprio forte;
+    se você já é capaz de ler notas, prefira `buscar` + `ler_nota`, que é mais transparente.
+    tipo/de/ate como em `buscar`. Resposta cita [n] = item n de `fontes`."""
+    from .perguntar import perguntar as rag
+    return rag(con(), pergunta, tipo=tipo, de=de, ate=ate)
+
+
+@mcp.tool()
 def reindexar(google: bool = True) -> dict:
     """Força a atualização do índice (vault + vetores) e, se google=True, da cópia do Google."""
     from .google_sync import sincronizar

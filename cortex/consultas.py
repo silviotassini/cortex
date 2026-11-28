@@ -129,7 +129,7 @@ def buscar(con, consulta: str, tipo: str | None = None, pasta: str | None = None
         resultados.append({
             "nota": r["caminho"], "titulo": r["titulo"], "tipo": r["tipo"], "data": r["data"],
             "status": r["status"], "secao": r["secao"], "trecho": r["texto"][:500],
-            "relevancia": round(s * 100, 2), "via": sorted(origem[tid]),
+            "relevancia": round(s * 100, 2), "via": sorted(origem[tid]), "trecho_id": tid,
         })
     out = {"consulta": consulta, "resultados": resultados}
     if aviso:

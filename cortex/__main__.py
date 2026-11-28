@@ -2,6 +2,7 @@
 
   cortex atualizar [--forcar] [--sem-google] [--sem-vetores]   # vault + Google (usado pelo timer)
   cortex buscar "texto" [--tipo filme] [--limite 5]
+  cortex perguntar "pergunta" [--tipo diario]                # resposta do GLM com fontes
   cortex mcp                                                   # servidor MCP (stdio)
   cortex web [--porta 8765]                                    # web app em http://127.0.0.1:8765
   cortex validar                                               # = python -m cortex.schema
@@ -25,6 +26,9 @@ def main(argv=None) -> int:
     b.add_argument("consulta")
     b.add_argument("--tipo")
     b.add_argument("--limite", type=int, default=6)
+    pg = sub.add_parser("perguntar")
+    pg.add_argument("pergunta")
+    pg.add_argument("--tipo")
     sub.add_parser("mcp")
     w = sub.add_parser("web")
     w.add_argument("--host", default="127.0.0.1")
@@ -62,6 +66,19 @@ def main(argv=None) -> int:
         for x in r["resultados"]:
             print(f"{x['relevancia']:5.2f}  {x['nota']}  › {x['secao']}\n       {x['trecho'][:160].replace(chr(10), ' ')}")
         return 0
+    if args.cmd == "perguntar":
+        from .perguntar import perguntar
+        r = perguntar(con, args.pergunta, tipo=args.tipo)
+        for chave in ("erro", "aviso"):
+            if r.get(chave):
+                print(f"[{chave}: {r[chave]}]", file=sys.stderr)
+        if r.get("resposta"):
+            print(r["resposta"])
+        if r.get("fontes"):
+            print("\nFontes:")
+            for f in r["fontes"]:
+                print(f"  [{f['n']}] {f['nota']}  › {f['secao']}")
+        return 1 if r.get("erro") else 0
     return 1
 
 

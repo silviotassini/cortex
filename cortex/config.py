@@ -36,6 +36,14 @@ EMBED_MODEL = os.environ.get("CORTEX_EMBED_MODEL", "embeddinggemma")
 EMBED_KEY_ENV = os.environ.get("CORTEX_EMBED_KEY_ENV", "")
 EMBED_CA = os.path.expanduser(os.environ.get("CORTEX_EMBED_CA", ""))
 
+# LLM para perguntas ao vault (RAG): endpoint compatível com OpenAI (/v1/chat/completions).
+# Sem CORTEX_LLM_URL a função fica desligada (a busca continua funcionando).
+LLM_URL = os.environ.get("CORTEX_LLM_URL", "")
+LLM_MODEL = os.environ.get("CORTEX_LLM_MODEL", "")
+LLM_KEY_ENV = os.environ.get("CORTEX_LLM_KEY_ENV", "")
+LLM_CA = os.path.expanduser(os.environ.get("CORTEX_LLM_CA", ""))
+LLM_MAX_TOKENS = int(os.environ.get("CORTEX_LLM_MAX_TOKENS", "4096"))
+
 # Google: reaproveita o token OAuth do auto-gct (escopos calendar + tasks).
 GOOGLE_TOKEN = Path(os.environ.get(
     "CORTEX_GOOGLE_TOKEN", Path.home() / "Documentos/workspace/git/auto-gct/token.json"))

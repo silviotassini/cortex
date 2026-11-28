@@ -213,10 +213,18 @@ def indexar_vault(con, forcar: bool = False) -> dict:
 
 def gerar_vetores(con) -> dict:
     # Trocou o modelo de embedding: vetores antigos não são comparáveis, refaz todos.
+    # Só apaga os antigos depois de confirmar que o servidor novo responde; senão a busca
+    # semântica ficaria desligada até ele voltar (chave ausente, rede fora…).
     modelo = f"{EMBED_URL} {EMBED_MODEL}"
     anterior = db.meta_get(con, "embed_modelo")
     if anterior != modelo:
         if anterior is not None or db.tem_vetores(con):
+            try:
+                embed(["teste de conexão"])
+            except EmbedIndisponivel as e:
+                pend = con.execute("SELECT COUNT(*) FROM trechos WHERE vetor_ok = 0").fetchone()[0]
+                return {"vetores": 0, "pendentes": pend,
+                        "erro": f"modelo novo indisponível, vetores antigos mantidos: {e}"}
             con.execute("DROP TABLE IF EXISTS trechos_vec")
             con.execute("DELETE FROM meta WHERE chave = 'embed_dim'")
             con.execute("UPDATE trechos SET vetor_ok = 0")

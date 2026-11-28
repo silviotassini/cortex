@@ -1,0 +1,17 @@
+{% if resp %}
+<section class="cartao resposta" aria-live="polite">
+  <h2>Resposta <small>GLM{% if resp.segundos %} · {{ resp.segundos | num }} s{% endif %}</small></h2>
+  {% if resp.erro %}<p class="aviso erro">Não consegui perguntar ao GLM: {{ resp.erro }}</p>{% endif %}
+  {% if resp.resposta %}<div class="texto-resposta">{{ resp.html | safe }}</div>{% endif %}
+  {% if resp.aviso %}<p class="aviso">{{ resp.aviso }}</p>{% endif %}
+  {% if resp.fontes %}
+  <details class="fontes" {% if resp.erro %}open{% endif %}><summary>Fontes consultadas ({{ resp.fontes | length }})</summary>
+    <ol>{% for f in resp.fontes %}
+      <li{% if f.n in (resp.citadas or []) %} class="citada"{% endif %}><a href="{{ f.nota | link_nota }}">{{ f.titulo }}</a>
+        {% if f.secao and f.secao != f.titulo %}<span class="sutil">› {{ f.secao | replace('Acontecimentos · ', '') }}</span>{% endif %}
+        {% if f.data %}<span class="sutil">· {{ f.data | data_curta }}</span>{% endif %}</li>
+    {% endfor %}</ol>
+  </details>
+  {% endif %}
+</section>
+{% endif %}

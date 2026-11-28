@@ -12,6 +12,7 @@ uv run cortex atualizar --sem-vetores   # rápido, sem embeddings (busca por tex
 uv run cortex atualizar --forcar        # reprocessa todas as notas (após mudar o indexador)
 uv run cortex buscar "levei minha mãe ao médico"
 uv run cortex buscar "parser UFDR" --tipo projeto --limite 10
+uv run cortex perguntar "o que achei dos filmes de ficção científica?"   # GLM responde com fontes [n]
 uv run cortex validar                   # = python -m cortex.schema
 uv run cortex web                       # web app em 127.0.0.1:8765 (o systemd já faz isso)
 uv run cortex mcp                       # servidor MCP stdio (o Hermes inicia sozinho)

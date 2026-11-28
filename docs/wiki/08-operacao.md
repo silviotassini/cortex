@@ -57,6 +57,17 @@ Ao trocar URL ou modelo, o próximo `cortex atualizar` apaga os vetores antigos 
 (`meta.embed_modelo`). Para o Nemotron o cliente envia `input_type` query/passage. Voltar ao Ollama:
 comente as linhas do arquivo.
 
+Perguntas ao vault (GLM na DGX01), no mesmo arquivo:
+```bash
+CORTEX_LLM_URL=https://10.39.107.245/v1
+CORTEX_LLM_MODEL=nvidia/GLM-5.3-Flash-FP4-Local
+CORTEX_LLM_CA=~/dgx-spif/dgx-cluster-rootCA.pem
+CORTEX_LLM_KEY_ENV=CORTEX_LLM_KEY
+CORTEX_LLM_KEY=<chave do GLM>          # a mesma do provedor dgx01 do Hermes
+# CORTEX_LLM_MAX_TOKENS=4096           # inclui o raciocínio; aumente se vier "resposta cortada"
+```
+O GLM atende uma sequência por vez: se o Hermes estiver respondendo, a pergunta espera na fila.
+
 Outras variáveis: `CORTEX_VAULT`, `CORTEX_DB`, `CORTEX_DADOS`, `CORTEX_GOOGLE_TOKEN`.
 
 ## Backup

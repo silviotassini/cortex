@@ -14,7 +14,7 @@ Roda como `cortex-web.service` (systemd `--user`). Tema claro/escuro segue o sis
 | Treinos | `/metricas/treinos?p=…` | aberta pelo card Treinos: todos os treinos do período (dia, hora, modalidade, distância, duração, obs) e resumo por modalidade; o dia leva à nota do diário |
 | Gastos | `/metricas/gastos?p=…` | aberta pelo card Gastos: total por categoria (sem transferências) e todos os lançamentos do período, transferências marcadas à parte |
 | Pendências | `/pendencias` | tarefas atrasadas e sem data; métricas que parecem faltar (30 dias); obras paradas há 21+ dias; terminadas sem nota; dias sem diário (14 dias); projetos ativos sem registro há 30+ dias |
-| Busca | `/busca?q=` | resultados enquanto digita (tecla `/` foca a busca) |
+| Busca | `/busca?q=` | resultados enquanto digita (tecla `/` foca a busca); botão **Perguntar ao GLM** responde a pergunta com base nos 8 melhores trechos, com citações [n] que levam às notas (`/perguntar?q=` abre direto) |
 | Nota | `/nota/<caminho>` | markdown renderizado, wikilinks clicáveis, propriedades, "Citada em", link "abrir no Obsidian" |
 | Atalho | `/ir?q=Herege` | abre a nota se o nome bater; senão busca |
 

@@ -249,6 +249,33 @@ def busca(request: Request, q: str = "", tipo: str = ""):
     return render(request, "busca.html", r=r, q=q, tipo=tipo)
 
 
+def resposta_html(resp: dict) -> str:
+    """Markdown da resposta (HTML do modelo escapado) com [n] virando link para a nota da fonte."""
+    fontes = {f["n"]: f for f in resp.get("fontes", [])}
+    corpo = markdown.markdown(html.escape(resp.get("resposta") or "", quote=False),
+                              extensions=["sane_lists"])
+
+    def cita(m):
+        f = fontes.get(int(m.group(1)))
+        if not f:
+            return m.group(0)
+        return (f'<a class="cita" href="{link_nota(f["nota"])}" title="{html.escape(f["titulo"])}">'
+                f'{m.group(1)}</a>')
+    return re.sub(r"\[(\d+)\]", cita, corpo)
+
+
+@app.get("/perguntar", response_class=HTMLResponse)
+def perguntar(request: Request, q: str = "", tipo: str = ""):
+    from ..perguntar import perguntar as rag
+    resp = rag(con(), q, tipo=tipo or None) if q.strip() else None
+    if resp:
+        resp["html"] = resposta_html(resp)
+    if request.headers.get("HX-Request"):
+        return render(request, "_resposta.html", resp=resp)
+    r = c.buscar(con(), q, tipo=tipo or None, limite=15) if q.strip() else None
+    return render(request, "busca.html", r=r, q=q, tipo=tipo, resp=resp)
+
+
 # ---------------------------------------------------------------- Nota
 
 WIKI = re.compile(r"\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]*))?\]\]")
