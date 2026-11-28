@@ -61,6 +61,16 @@
       document.addEventListener('pointerover', e => { const el = e.target.closest('[data-tip]'); if (el && e.pointerType === 'mouse') mostrar(el); });
       document.addEventListener('pointerout', e => { if (e.pointerType === 'mouse' && e.target.closest('[data-tip]')) esconder(); });
       document.addEventListener('focusin', e => { const el = e.target.closest('[data-tip]'); el ? mostrar(el) : esconder(); });
+      // no toque, um link com dica (coluna/barra do gráfico) abre só no segundo toque
+      let toque = false, jaAberta = false;
+      document.addEventListener('pointerdown', e => {
+        toque = e.pointerType !== 'mouse';
+        jaAberta = !!atual && atual === e.target.closest('[data-tip]');
+      });
+      document.addEventListener('click', e => {
+        const el = e.target.closest('a[data-tip]');
+        if (el && toque && !jaAberta) e.preventDefault();
+      });
       document.addEventListener('pointerup', e => {
         if (e.pointerType === 'mouse') return;
         const el = e.target.closest('[data-tip]'); el && el !== atual ? mostrar(el) : esconder();

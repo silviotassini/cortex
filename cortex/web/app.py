@@ -333,15 +333,17 @@ def metricas(request: Request, p: str = "30"):
 
 
 @app.get("/metricas/treinos", response_class=HTMLResponse)
-def metricas_treinos(request: Request, p: str = "30"):
+def metricas_treinos(request: Request, p: str = "30", semana: str = ""):
     p = p if p in v2.PERIODOS else "30"
-    return render(request, "metricas_treinos.html", m=v2.lista_treinos(con(), p), p=p, periodos=v2.PERIODOS)
+    return render(request, "metricas_treinos.html", m=v2.lista_treinos(con(), p, semana or None), p=p,
+                  periodos=v2.PERIODOS)
 
 
 @app.get("/metricas/gastos", response_class=HTMLResponse)
-def metricas_gastos(request: Request, p: str = "30"):
+def metricas_gastos(request: Request, p: str = "30", cat: str = ""):
     p = p if p in v2.PERIODOS else "30"
-    return render(request, "metricas_gastos.html", m=v2.lista_gastos(con(), p), p=p, periodos=v2.PERIODOS)
+    return render(request, "metricas_gastos.html", m=v2.lista_gastos(con(), p, cat.strip() or None), p=p,
+                  periodos=v2.PERIODOS)
 
 
 @app.get("/pendencias", response_class=HTMLResponse)

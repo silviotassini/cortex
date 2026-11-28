@@ -21,7 +21,7 @@
 
 <div class="grade-hoje">
   <section class="cartao">
-    <h2>Treinos por semana</h2>
+    <h2>Treinos por semana <small>toque numa semana para ver os treinos</small></h2>
     {% set ex = m.exercicio %}
     {% if ex.total %}
     {% if ex.legenda | length > 1 %}
@@ -31,10 +31,10 @@
       <div class="grade">{% for mk in ex.marcas %}<span style="bottom: {{ mk.pct }}%"><em>{{ mk.v }}</em></span>{% endfor %}</div>
       <div class="area">
         {% for col in ex.colunas %}
-        <div class="col" tabindex="0" data-tip="{{ col.dica }}">
+        {% if col.total %}<a class="col" href="/metricas/treinos?p={{ p }}&amp;semana={{ col.semana }}" data-tip="{{ col.dica }}" aria-label="{{ col.dica }}">{% else %}<div class="col" tabindex="0" data-tip="{{ col.dica }}">{% endif %}
           <div class="pilha">{% for s in col.segs %}<span class="seg {{ s.classe }}" style="height: {{ s.pct }}%"></span>{% endfor %}</div>
           <span class="eixo-x">{{ col.rotulo if loop.index0 % ex.rotulo_a_cada == 0 else '' }}</span>
-        </div>
+        {% if col.total %}</a>{% else %}</div>{% endif %}
         {% endfor %}
       </div>
     </div>
@@ -47,15 +47,15 @@
   </section>
 
   <section class="cartao">
-    <h2>Gastos por categoria <small>sem transferências</small></h2>
+    <h2>Gastos por categoria <small>sem transferências · toque para ver os lançamentos</small></h2>
     {% if m.gastos.barras %}
     <ul class="barras">
       {% for b in m.gastos.barras %}
-      <li tabindex="0" data-tip="{{ b.nome }}: {{ b.fmt }} ({{ (100 * b.v / m.gastos.total) | round | int }}% do total)">
+      <li><a href="/metricas/gastos?p={{ p }}&amp;cat={{ b.chave | urlencode }}" data-tip="{{ b.nome }}: {{ b.fmt }} ({{ (100 * b.v / m.gastos.total) | round | int }}% do total)">
         <span class="nome">{{ b.nome }}</span>
         <span class="trilho"><span class="valor-barra" style="width: {{ b.pct }}%"></span></span>
         <span class="num">{{ b.fmt }}</span>
-      </li>
+      </a></li>
       {% endfor %}
     </ul>
     {% else %}<p class="vazio">Nenhum gasto registrado no período.</p>{% endif %}

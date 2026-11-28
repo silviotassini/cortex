@@ -11,8 +11,8 @@ Roda como `cortex-web.service` (systemd `--user`). Tema claro/escuro segue o sis
 | Linha do tempo | `/linha` | diário, obras começadas/terminadas, agenda e tarefas concluídas, dia a dia; filtros por tipo; "carregar mais" busca 2 semanas anteriores |
 | Estante | `/estante` | filmes, séries e livros em cartões por status; filtros por tipo e status |
 | Métricas | `/metricas?p=30\|90\|mes\|tudo` | treinos, gastos, média de acordar, episódios; treinos por semana (colunas por modalidade); gastos por categoria (sem transferências); hora de acordar; séries, leitura e filmes do período. Cada gráfico tem "Ver tabela" e dica ao passar o mouse/tocar |
-| Treinos | `/metricas/treinos?p=…` | aberta pelo card Treinos: todos os treinos do período (dia, hora, modalidade, distância, duração, obs) e resumo por modalidade; o dia leva à nota do diário |
-| Gastos | `/metricas/gastos?p=…` | aberta pelo card Gastos: total por categoria (sem transferências) e todos os lançamentos do período, transferências marcadas à parte |
+| Treinos | `/metricas/treinos?p=…[&semana=2026-W47]` | aberta pelo card Treinos (período todo) ou por uma coluna do gráfico (só aquela semana): treinos com dia, hora, modalidade, distância, duração, obs e resumo por modalidade; o dia leva à nota do diário |
+| Gastos | `/metricas/gastos?p=…[&cat=lazer]` | aberta pelo card Gastos (tudo) ou por uma barra de categoria (só ela): total por categoria (sem transferências; cada linha filtra) e os lançamentos, transferências marcadas à parte (`cat=transferencia`) |
 | Pendências | `/pendencias` | tarefas atrasadas e sem data; métricas que parecem faltar (30 dias); obras paradas há 21+ dias; terminadas sem nota; dias sem diário (14 dias); projetos ativos sem registro há 30+ dias |
 | Busca | `/busca?q=` | resultados enquanto digita (tecla `/` foca a busca); botão **Perguntar ao GLM** responde a pergunta com base nos 8 melhores trechos, com citações [n] que levam às notas (`/perguntar?q=` abre direto) |
 | Nota | `/nota/<caminho>` | markdown renderizado, wikilinks clicáveis, propriedades, "Citada em", link "abrir no Obsidian" |
@@ -54,3 +54,5 @@ Depois de cada ação o índice é atualizado na hora.
   Cores validadas para daltonismo (azul, laranja, verde-água), claro e escuro.
 - CSS/JS com `?v=<versão>`: muda a cada alteração, então o navegador nunca usa versão velha.
 - Para recarregar à força: Ctrl+Shift+R (PC) ou puxar a página para baixo (celular).
+
+No celular, o 1º toque numa coluna/barra do gráfico mostra a dica e o 2º abre a lista.

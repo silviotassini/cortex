@@ -3,27 +3,29 @@
 {% block conteudo %}
 <a class="voltar" href="/metricas?p={{ p }}">‹ Métricas</a>
 <h1>Gastos <small>{{ m.d0 | data_curta }} – {{ m.d1 | data_curta }}</small></h1>
+{% if m.filtro %}<p class="filtro-ativo">Mostrando só <strong>{{ m.filtro.nome }}</strong>: {{ m.filtro.n }} lançamento{{ 's' if m.filtro.n != 1 }}, {{ m.filtro.total }} · <a href="/metricas/gastos?p={{ p }}">ver todos os gastos</a></p>{% endif %}
 <nav class="abas">
   {% for chave, (rotulo, _) in periodos.items() %}
-  <a href="/metricas/gastos?p={{ chave }}" {% if p == chave %}aria-current="page"{% endif %}>{{ rotulo }}</a>
+  <a href="/metricas/gastos?p={{ chave }}{% if m.filtro %}&amp;cat={{ m.filtro.chave | urlencode }}{% endif %}" {% if p == chave %}aria-current="page"{% endif %}>{{ rotulo }}</a>
   {% endfor %}
 </nav>
 
-{% if m.itens %}
+{% if m.itens or m.resumo %}
 <div class="grade-hoje">
   <section class="cartao">
     <h2>Por categoria <small>sem transferências</small></h2>
     <table class="tabela-lista">
       <thead><tr><th>Categoria</th><th class="num">Lançamentos</th><th class="num">Total</th></tr></thead>
-      <tbody>{% for r in m.resumo %}<tr><td>{{ r.categoria }}</td><td class="num">{{ r.n }}</td><td class="num">{{ r.valor }}</td></tr>{% endfor %}</tbody>
+      <tbody>{% for r in m.resumo %}<tr{% if m.filtro and m.filtro.chave == r.chave %} class="selecionada"{% endif %}><td><a href="/metricas/gastos?p={{ p }}&amp;cat={{ r.chave | urlencode }}">{{ r.categoria }}</a></td><td class="num">{{ r.n }}</td><td class="num">{{ r.valor }}</td></tr>{% endfor %}</tbody>
       <tfoot><tr><td>Total</td><td class="num">{{ m.resumo | sum(attribute='n') }}</td><td class="num">{{ m.total }}</td></tr></tfoot>
     </table>
-    {% if m.transferencias %}<p class="rodape">+ {{ m.transferencias }} em transferências (não contam como consumo).</p>{% endif %}
+    {% if m.transferencias %}<p class="rodape">+ <a href="/metricas/gastos?p={{ p }}&amp;cat=transferencia">{{ m.transferencias }} em transferências</a> (não contam como consumo).</p>{% endif %}
   </section>
 </div>
 
 <section class="cartao" style="margin-top: 1rem">
-  <h2>Lançamentos <small>{{ m.itens | length }}</small></h2>
+  <h2>Lançamentos <small>{{ m.itens | length }}{% if m.filtro %} · {{ m.filtro.nome }}{% endif %}</small></h2>
+  {% if m.itens %}
   <table class="tabela-lista">
     <thead><tr><th>Dia</th><th class="opcional">Hora</th><th>Descrição</th><th class="opcional">Categoria</th><th class="num">Valor</th></tr></thead>
     <tbody>
@@ -38,6 +40,7 @@
     {% endfor %}
     </tbody>
   </table>
+  {% else %}<p class="vazio">Nenhum lançamento nessa categoria no período.</p>{% endif %}
 </section>
 {% else %}
 <p class="vazio">Nenhum gasto registrado no período.</p>

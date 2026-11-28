@@ -3,6 +3,7 @@
 {% block conteudo %}
 <a class="voltar" href="/metricas?p={{ p }}">‹ Métricas</a>
 <h1>Treinos <small>{{ m.d0 | data_curta }} – {{ m.d1 | data_curta }}</small></h1>
+{% if m.filtro %}<p class="filtro-ativo">Mostrando só a <strong>{{ m.filtro }}</strong> · <a href="/metricas/treinos?p={{ p }}">ver todos os treinos do período</a></p>{% endif %}
 <nav class="abas">
   {% for chave, (rotulo, _) in periodos.items() %}
   <a href="/metricas/treinos?p={{ chave }}" {% if p == chave %}aria-current="page"{% endif %}>{{ rotulo }}</a>
@@ -38,6 +39,6 @@
   </table>
 </section>
 {% else %}
-<p class="vazio">Nenhum treino registrado no período.</p>
+<p class="vazio">Nenhum treino registrado {{ 'nessa semana' if m.filtro else 'no período' }}.</p>
 {% endif %}
 {% endblock %}

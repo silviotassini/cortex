@@ -109,7 +109,7 @@ def dados_metricas(cn, p: str) -> dict:
         dica = f"Semana de {rot}: {total} treino{'s' if total != 1 else ''}"
         if detalhes_ex[k]:
             dica += " — " + ", ".join(detalhes_ex[k])
-        colunas.append({"rotulo": rot, "segs": segs, "total": total, "dica": dica})
+        colunas.append({"rotulo": rot, "segs": segs, "total": total, "dica": dica, "semana": k})
     presentes = {s["classe"] for col in colunas for s in col["segs"]}
     exercicio = {"colunas": colunas, "marcas": [{"v": int(m), "pct": 100 * m / topo} for m in marcas],
                  "legenda": [(nome, cls) for g, nome, cls in SERIES_EXERCICIO if cls in presentes],
@@ -127,7 +127,7 @@ def dados_metricas(cn, p: str) -> dict:
             else:
                 cats[g.get("categoria") or "outros"] += g.get("valor") or 0
     maior = max(cats.values() or [0]) or 1
-    gastos = {"barras": [{"nome": NOMES_CATEGORIA.get(k, k), "v": v, "fmt": moeda(v), "pct": 100 * v / maior}
+    gastos = {"barras": [{"nome": NOMES_CATEGORIA.get(k, k), "chave": k, "v": v, "fmt": moeda(v), "pct": 100 * v / maior}
                          for k, v in sorted(cats.items(), key=lambda x: -x[1])],
               "total": sum(cats.values()), "transferencias": transferencias}
 
@@ -186,9 +186,28 @@ def _chave_hora(item: dict) -> str:
     return str(item.get("hora") or "")
 
 
-def lista_treinos(cn, p: str) -> dict:
-    """Todos os treinos do período (mesmo recorte do card), do mais recente ao mais antigo."""
+SEMANA_ISO = re.compile(r"^(\d{4})-W(\d{2})$")
+
+
+def rotulo_semana(semana: str) -> str | None:
+    """'2026-W47' → 'semana de 16/11'; None se a chave for inválida."""
+    m = SEMANA_ISO.match(semana or "")
+    if not m:
+        return None
+    try:
+        seg = dt.date.fromisocalendar(int(m.group(1)), int(m.group(2)), 1)
+    except ValueError:
+        return None
+    return f"semana de {seg.day:02d}/{seg.month:02d}"
+
+
+def lista_treinos(cn, p: str, semana: str | None = None) -> dict:
+    """Todos os treinos do período (mesmo recorte do card), do mais recente ao mais antigo.
+    semana ('2026-W47', vinda de uma coluna do gráfico) restringe a lista àquela semana."""
     d0, d1, rotulo, dias = _dias_do_periodo(cn, p)
+    filtro = rotulo_semana(semana) if semana else None
+    if filtro:
+        dias = [x for x in dias if c._semana(x[0]) == semana]
     itens = []
     resumo = defaultdict(lambda: {"n": 0, "km": 0.0, "min": 0})
     for data, caminho, fm in dias:
@@ -203,33 +222,43 @@ def lista_treinos(cn, p: str) -> dict:
             r["min"] += mins or 0
     resumo_l = [{"tipo": t, "n": r["n"], "km": num(round(r["km"], 2)) if r["km"] else "",
                  "min": r["min"] or ""} for t, r in sorted(resumo.items(), key=lambda x: -x[1]["n"])]
-    return {"d0": d0, "d1": d1, "rotulo": rotulo, "itens": itens, "resumo": resumo_l}
+    return {"d0": d0, "d1": d1, "rotulo": rotulo, "itens": itens, "resumo": resumo_l,
+            "filtro": filtro, "semana": semana if filtro else None}
 
 
-def lista_gastos(cn, p: str) -> dict:
-    """Todos os gastos do período; transferências aparecem marcadas e fora do total, como no card."""
+def lista_gastos(cn, p: str, cat: str | None = None) -> dict:
+    """Todos os gastos do período; transferências aparecem marcadas e fora do total, como no card.
+    cat (chave, ex. 'lazer' ou 'transferencia') restringe os lançamentos; o resumo continua completo."""
     d0, d1, rotulo, dias = _dias_do_periodo(cn, p)
     itens = []
-    cats = defaultdict(lambda: {"n": 0, "v": 0.0})
+    cats = defaultdict(lambda: {"n": 0, "v": 0.0, "chave": ""})
     total = transferencias = 0.0
     for data, caminho, fm in dias:
         for g in sorted(fm.get("gastos") or [], key=_chave_hora, reverse=True):
             v = g.get("valor") or 0
-            cat = g.get("categoria") or "outros"
-            transf = cat == "transferencia"
-            nome_cat = "Transferência" if transf else NOMES_CATEGORIA.get(cat, cat)
+            chave_g = g.get("categoria") or "outros"
+            transf = chave_g == "transferencia"
+            nome_cat = "Transferência" if transf else NOMES_CATEGORIA.get(chave_g, chave_g)
             itens.append({"data": data, "caminho": caminho, "hora": str(g.get("hora") or ""),
                           "descricao": g.get("descricao") or "", "categoria": nome_cat, "valor": moeda(v),
-                          "transferencia": transf})
+                          "v": v, "chave": chave_g, "transferencia": transf})
             if transf:
                 transferencias += v
             else:
                 total += v
                 cats[nome_cat]["n"] += 1
                 cats[nome_cat]["v"] += v
-    resumo = [{"categoria": k, "n": r["n"], "valor": moeda(r["v"])}
+                cats[nome_cat]["chave"] = chave_g
+    resumo = [{"categoria": k, "chave": r["chave"], "n": r["n"], "valor": moeda(r["v"])}
               for k, r in sorted(cats.items(), key=lambda x: -x[1]["v"])]
-    return {"d0": d0, "d1": d1, "rotulo": rotulo, "itens": itens, "resumo": resumo,
+    filtro = None
+    if cat:
+        escolhidos = [i for i in itens if i["chave"] == cat]
+        nome = "Transferências" if cat == "transferencia" else NOMES_CATEGORIA.get(cat, cat)
+        filtro = {"chave": cat, "nome": nome, "n": len(escolhidos),
+                  "total": moeda(sum(i["v"] for i in escolhidos))}
+        itens = escolhidos
+    return {"d0": d0, "d1": d1, "rotulo": rotulo, "itens": itens, "resumo": resumo, "filtro": filtro,
             "total": moeda(total), "transferencias": moeda(transferencias) if transferencias else ""}
 
 
