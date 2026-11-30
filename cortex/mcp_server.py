@@ -67,7 +67,7 @@ def metricas(metrica: str, de: str | None = None, ate: str | None = None, agrupa
 @mcp.tool()
 def metricas_nao_registradas(de: str | None = None, ate: str | None = None) -> dict:
     """Acontecimentos do diário que parecem métrica (acordei, nadei, R$…) mas não estão no
-    frontmatter. Útil para completar registros com o `cortex.diario`. Padrão: últimos 14 dias."""
+    registro estruturado. Útil para completar registros com o `cortex.diario`. Padrão: últimos 14 dias."""
     return c.metricas_nao_registradas(con(), de, ate)
 
 

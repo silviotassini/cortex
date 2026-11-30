@@ -4,6 +4,15 @@
 <h1>Pendências <small>{{ pend.total or 'nada' }} para olhar</small></h1>
 <div class="grade-hoje">
 
+  {% if pend.conflitos %}
+  <section class="cartao" id="conflitos">
+    <h2>Conflitos de sincronização <small>{{ pend.conflitos | length }}</small></h2>
+    <p class="sutil explica">O mesmo registro foi mudado no cortex e à mão no Obsidian entre duas sincronizações.
+      Ficou o mais recente; confira e, se preciso, use o outro valor.</p>
+    <ul class="lista">{% for k in pend.conflitos %}{% include "_conflito.html" %}{% endfor %}</ul>
+  </section>
+  {% endif %}
+
   <section class="cartao" id="tarefas">
     <h2>Tarefas atrasadas <small>{{ pend.atrasadas | length }}</small></h2>
     {% if pend.atrasadas %}
@@ -19,7 +28,7 @@
   <section class="cartao">
     <h2>Métricas que parecem faltar <small>últimos 30 dias</small></h2>
     {% if pend.faltas %}
-    <p class="sutil explica">O diário menciona, mas o frontmatter não tem. Peça ao Hermes: “registra no diário de {{ pend.faltas[0].data | data_curta }}…”.</p>
+    <p class="sutil explica">O diário menciona, mas a métrica não foi registrada. Peça ao Hermes: “registra no diário de {{ pend.faltas[0].data | data_curta }}…”.</p>
     <ul class="lista">
       {% for f in pend.faltas %}
       <li><span class="hora">{{ f.data | data_curta }}</span>

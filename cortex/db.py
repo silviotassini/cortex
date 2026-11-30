@@ -1,4 +1,4 @@
-"""Banco SQLite do cortex: notas, trechos (FTS5 + sqlite-vec), eventos do diário e Google."""
+"""Banco SQLite do cortex: entidades, notas, trechos (FTS5 + sqlite-vec), eventos do diário e Google."""
 
 from __future__ import annotations
 
@@ -156,7 +156,40 @@ def _m002_entidades(con) -> None:
         con.execute(comando)
 
 
-MIGRACOES = [_m001_base, _m002_entidades]
+DONO_BANCO = """
+-- F3: o banco passa a ser o dono das métricas do diário.
+CREATE TABLE mudancas (                     -- histórico de cada gravação numa entidade
+    id INTEGER PRIMARY KEY, quando TEXT NOT NULL,
+    origem TEXT NOT NULL,                   -- cli | web | vault | conflito
+    entidade TEXT NOT NULL, entidade_id TEXT NOT NULL,
+    operacao TEXT NOT NULL,                 -- inserir | alterar | apagar
+    antes TEXT, depois TEXT) STRICT;        -- JSON
+CREATE INDEX mudancas_entidade ON mudancas(entidade, entidade_id);
+
+CREATE TABLE conflitos (                    -- os dois lados mudaram o mesmo registro desde o último sync
+    id INTEGER PRIMARY KEY, entidade TEXT NOT NULL, entidade_id TEXT NOT NULL,
+    fonte TEXT NOT NULL, id_externo TEXT, data TEXT,
+    valor_banco TEXT, valor_externo TEXT,   -- JSON, NULL = apagado naquele lado
+    vencedor TEXT NOT NULL,                 -- banco | externo (o mais recente)
+    detectado TEXT NOT NULL, resolvido TEXT, resolucao TEXT) STRICT;
+
+-- O espelho do diário feito na F2 é refeito com os ids dos itens (o vault ainda era o dono,
+-- então nada se perde: o próximo `atualizar` reimporta tudo).
+DELETE FROM vinculos WHERE entidade IN ('dias', 'exercicios', 'gastos', 'consumos');
+DELETE FROM consumos;
+DELETE FROM gastos;
+DELETE FROM exercicios;
+DELETE FROM dias;
+DELETE FROM meta WHERE chave = 'entidades_vault'
+"""
+
+
+def _m003_dono_banco(con) -> None:
+    for comando in _comandos(DONO_BANCO):
+        con.execute(comando)
+
+
+MIGRACOES = [_m001_base, _m002_entidades, _m003_dono_banco]
 
 
 class BancoMaisNovo(RuntimeError):
@@ -185,6 +218,25 @@ def migrar(con) -> int:
             con.execute("ROLLBACK")
             raise
     return versao(con)
+
+
+def copia_temporaria():
+    """Copia o banco para um arquivo temporário (apagado ao sair) sem migrar o original."""
+    import atexit
+    import os
+    import tempfile
+    from pathlib import Path
+
+    fd, nome = tempfile.mkstemp(prefix="cortex-simular-", suffix=".db")
+    os.close(fd)
+    destino = Path(nome)
+    atexit.register(lambda: [Path(f"{nome}{s}").unlink(missing_ok=True) for s in ("", "-wal", "-shm")])
+    if DB_PATH.exists():
+        origem = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+        with sqlite3.connect(destino) as d:
+            origem.backup(d)
+        origem.close()
+    return destino
 
 
 def meta_get(con, chave, padrao=None):

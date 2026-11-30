@@ -332,3 +332,4 @@ details.tabela th, details.tabela td { border-bottom: 1px solid var(--linha); pa
   .acoes { margin-left: 1.9rem; }
 }
 @media (hover: none) { .botao, .check { min-height: 36px; } .check { min-height: 22px; } }
+.acoes-conflito { margin: 0.4rem 0 0; }

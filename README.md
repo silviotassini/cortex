@@ -51,7 +51,7 @@ e Origin igual ao Host).
 
 ```bash
 uv run python -m cortex.schema                 # valida o vault (código 1 se houver erro)
-uv run python -m cortex.diario --help          # grava métricas no frontmatter do diário
+uv run python -m cortex.diario --help          # grava métricas do diário (banco + frontmatter)
 uv run python -m cortex.diario exercicio natacao --km 0.75 --hora 17:00
 uv run python -m cortex.diario mostrar --data ontem
 ```

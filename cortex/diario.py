@@ -1,4 +1,8 @@
-"""Grava métricas no frontmatter da nota diária (e atualiza a nota da mídia citada).
+"""Grava métricas do diário no banco (o dono) e as reflete no frontmatter da nota diária.
+
+Com o vault ligado, a nota do dia é sincronizada antes (para trazer edições feitas à mão) e
+depois da gravação, e a nota da obra citada (leitura, filme, série) tem status/progresso
+atualizados. Sem vault, grava só no banco.
 
 Exemplos (rodar de dentro do projeto cortex):
   uv run python -m cortex.diario sono --acordou 04:30
@@ -10,7 +14,7 @@ Exemplos (rodar de dentro do projeto cortex):
   uv run python -m cortex.diario filme "Monstro Gentil"
   uv run python -m cortex.diario serie "East of Eden" --episodios 1 --ate T1E5
   uv run python -m cortex.diario mostrar
-  uv run python -m cortex.diario remover gastos 0
+  uv run python -m cortex.diario remover gastos 0      # índice na ordem do `mostrar`
 
 Saída: JSON {"status": "gravado"|"duplicado"|"erro", ...}. Código 1 em erro.
 """
@@ -23,15 +27,15 @@ import json
 import re
 import sys
 
-from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString as Q
 
+from . import db, entidades as E
+from .config import PASTA_ENTRETENIMENTO, TZ
 from .schema import CATEGORIAS_GASTO, HORA, TIPOS_EXERCICIO
-from .config import PASTA_ENTRETENIMENTO, PASTA_TEMPLATES, TZ
-from .vault import DIARIO, VAULT, ler, gravar, resolver_midia
+from .vault import gravar, ler, normalizar, resolver_midia
 
 ORDEM = ["tipo", "data", "sono", "humor", "exercicio", "gastos", "leitura", "filmes", "series"]
-TEMPLATE = VAULT / PASTA_TEMPLATES / "log_diario.md"
+LISTA = {"exercicio": "exercicios", "gastos": "gastos", "leitura": "livro", "filmes": "filme", "series": "serie"}
 
 
 class Erro(Exception):
@@ -59,48 +63,21 @@ def hora(s: str | None) -> str | None:
     return Q(h)  # entre aspas: 04:30 sem aspas vira número em parsers YAML 1.1
 
 
-def abrir_dia(data: dt.date):
-    path = DIARIO / f"{data.isoformat()}.md"
-    if not path.exists():
-        modelo = TEMPLATE.read_text(encoding="utf-8")
-        path.write_text(modelo.replace("{{date:YYYY-MM-DD}}", data.isoformat()), encoding="utf-8")
-    fm, corpo = ler(path)
-    fm.setdefault("tipo", "diario")
-    fm.setdefault("data", data.isoformat())
-    return path, fm, corpo
-
-
-def ordenar(fm: CommentedMap) -> CommentedMap:
-    novo = CommentedMap()
-    for k in ORDEM + [k for k in fm if k not in ORDEM]:
-        if k in fm and fm[k] not in (None, [], {}):
-            novo[k] = fm[k]
-        elif k in ("tipo", "data"):
-            novo[k] = fm.get(k)
-    return novo
-
-
-def lista(fm, chave) -> CommentedSeq:
-    if not isinstance(fm.get(chave), list):
-        fm[chave] = CommentedSeq()
-    return fm[chave]
-
-
-def item(**kw) -> CommentedMap:
-    m = CommentedMap()
-    for k, v in kw.items():
-        if v not in (None, ""):
-            m[k] = v
-    return m
+def item(**kw) -> dict:
+    return {k: v for k, v in kw.items() if v not in (None, "")}
 
 
 def link(path_ou_nome) -> str:
-    nome = path_ou_nome.stem if hasattr(path_ou_nome, "stem") else str(path_ou_nome).strip("[]")
-    return f"[[{nome}]]"
+    return f"[[{nome_da_obra(path_ou_nome)}]]"
+
+
+def nome_da_obra(path_ou_nome) -> str:
+    return path_ou_nome.stem if hasattr(path_ou_nome, "stem") else str(path_ou_nome).strip().strip("[]")
 
 
 def atualizar_midia(path, data: dt.date, **mudancas) -> dict:
-    """Atualiza status/datas/progresso da nota de mídia; devolve o que mudou."""
+    """Atualiza status/datas/progresso da nota de mídia; devolve o que mudou.
+    (A nota da obra ainda é a dona desses dados: passa para o banco na F4.)"""
     fm, corpo = ler(path)
     mudou = {}
     status = fm.get("status")
@@ -126,34 +103,100 @@ def atualizar_midia(path, data: dt.date, **mudancas) -> dict:
     return mudou
 
 
-def executar(a) -> dict:
+# ---------------------------------------------------------------- registros do dia no banco
+
+def _linhas(con, tabela: str, data: str, **filtro) -> list:
+    onde = "".join(f" AND {k} = ?" for k in filtro)
+    return con.execute(f"SELECT * FROM {tabela} WHERE data = ? AND apagado IS NULL{onde} ORDER BY rowid",
+                       (data, *filtro.values())).fetchall()
+
+
+def _dia(con, data: str, origem: str) -> str:
+    """id do registro de `dias` da data (cria se não houver)."""
+    linhas = _linhas(con, "dias", data)
+    return linhas[0]["id"] if linhas else E.inserir(con, "dias", {"data": data}, origem)
+
+
+def _consumo(con, data: str, tipo: str, titulo: str):
+    alvo = normalizar(titulo)
+    return next((r for r in _linhas(con, "consumos", data, tipo=tipo) if normalizar(r["titulo"]) == alvo), None)
+
+
+def _como_frontmatter(chave: str, r) -> dict | str:
+    """Registro do banco no formato do item do frontmatter (saída do `remover`)."""
+    if chave == "exercicio":
+        return item(tipo=r["tipo"], hora=r["hora"], distancia_km=r["distancia_km"], duracao_min=r["duracao_min"],
+                    obs=r["obs"])
+    if chave == "gastos":
+        return item(valor=r["valor"], descricao=r["descricao"], categoria=r["categoria"], hora=r["hora"])
+    if chave == "filmes":
+        return link(r["titulo"])
+    if chave == "leitura":
+        return item(livro=link(r["titulo"]), progresso=r["progresso"])
+    return item(serie=link(r["titulo"]), episodios=r["episodios"], ate=r["ate"])
+
+
+def _vault_ligado() -> bool:
+    from .conectores import estado
+    return estado("vault")[0]
+
+
+def executar(a, con=None, origem: str = "cli") -> dict:
+    """Grava no banco (dono das métricas do diário) e, com o vault ligado, sincroniza o
+    frontmatter da nota do dia. Tudo numa transação: se algo falhar, nada fica gravado."""
     data = resolver_data(a.data)
-    path, fm, corpo = abrir_dia(data)
-    r = {"status": "gravado", "data": data.isoformat(), "arquivo": str(path.relative_to(VAULT)),
-         "campo": a.cmd}
+    proprio = con is None
+    con = con or db.conectar()
+    if not con.in_transaction:
+        con.execute("BEGIN IMMEDIATE")
+    try:
+        r = _executar(con, a, data, origem)
+        con.commit()
+    except BaseException:
+        con.rollback()
+        raise
+    finally:
+        if proprio:
+            con.close()
+    return r
+
+
+def _executar(con, a, data: dt.date, origem: str) -> dict:
+    from .conectores import vault as cv
+
+    d = data.isoformat()
+    vault = _vault_ligado()
+    if vault:  # primeiro traz edições manuais do frontmatter, para não sobrescrevê-las
+        cv.sincronizar_data(con, d)
+    r = {"status": "gravado", "data": d, "arquivo": None, "campo": a.cmd}
+    midia = None  # (nota da obra, mudanças) para atualizar depois
 
     if a.cmd == "mostrar":
+        from .consultas import dias_registrados
         r["status"] = "ok"
-        r["metricas"] = json.loads(json.dumps({k: fm[k] for k in fm if k not in ("tipo", "data")},
-                                              default=str))
+        dias = dias_registrados(con, d, d)
+        r["metricas"] = dias[0][2] if dias else {}
+        if vault:
+            r["arquivo"] = str(cv.vault_diario.arquivo_da_data(con, d).relative_to(cv.VAULT))
         return r
 
     if a.cmd == "sono":
-        sono = fm.get("sono") if isinstance(fm.get("sono"), dict) else CommentedMap()
-        novos = item(dormiu=hora(a.dormiu), acordou=hora(a.acordou), qualidade=a.qualidade)
+        dia = E.ler(con, "dias", _dia(con, d, origem))
+        novos = item(dormiu=hora(a.dormiu), acordou=hora(a.acordou), sono_qualidade=a.qualidade)
         if not novos:
             raise Erro("informe --acordou, --dormiu ou --qualidade")
-        if all(sono.get(k) == v for k, v in novos.items()):
+        if all(dia[k] == v for k, v in novos.items()):
             r["status"] = "duplicado"
-        sono.update(novos)
-        fm["sono"] = sono
-        r["valor"] = dict(sono)
+        E.alterar(con, "dias", dia["id"], novos, origem)
+        dia = E.ler(con, "dias", dia["id"])
+        r["valor"] = item(dormiu=dia["dormiu"], acordou=dia["acordou"], qualidade=dia["sono_qualidade"])
 
     elif a.cmd == "humor":
         if not 1 <= a.valor <= 5:
             raise Erro("humor deve ser 1–5")
-        r["status"] = "duplicado" if fm.get("humor") == a.valor else "gravado"
-        fm["humor"] = a.valor
+        dia = E.ler(con, "dias", _dia(con, d, origem))
+        r["status"] = "duplicado" if dia["humor"] == a.valor else "gravado"
+        E.alterar(con, "dias", dia["id"], {"humor": a.valor}, origem)
         r["valor"] = a.valor
 
     elif a.cmd == "exercicio":
@@ -161,93 +204,96 @@ def executar(a) -> dict:
             raise Erro(f"tipo deve ser um de {TIPOS_EXERCICIO}")
         km = int(a.km) if a.km is not None and a.km.is_integer() else a.km
         novo = item(tipo=a.tipo, hora=hora(a.hora), distancia_km=km, duracao_min=a.min, obs=a.obs)
-        exs = lista(fm, "exercicio")
-        if any(dict(e) == dict(novo) for e in exs):
+        _dia(con, d, origem)
+        v = E.normal("exercicios", {"data": d, **novo})
+        if any(E.valores_de("exercicios", x) == v for x in _linhas(con, "exercicios", d)):
             r["status"] = "duplicado"
         else:
-            exs.append(novo)
-        r["valor"] = dict(novo)
+            E.inserir(con, "exercicios", v, origem)
+        r["valor"] = novo
 
     elif a.cmd == "gasto":
         if a.categoria not in CATEGORIAS_GASTO:
             raise Erro(f"categoria deve ser uma de {CATEGORIAS_GASTO}")
         valor = round(float(str(a.valor).replace(",", ".")), 2)
         novo = item(valor=valor, descricao=a.descricao, categoria=a.categoria, hora=hora(a.hora))
-        gs = lista(fm, "gastos")
-        if any(g.get("valor") == valor and g.get("descricao") == a.descricao for g in gs):
+        _dia(con, d, origem)
+        if any(g["valor"] == valor and g["descricao"] == a.descricao for g in _linhas(con, "gastos", d)):
             r["status"] = "duplicado"
         else:
-            gs.append(novo)
-        r["valor"] = dict(novo)
+            E.inserir(con, "gastos", {"data": d, **novo}, origem)
+        r["valor"] = novo
 
-    elif a.cmd == "leitura":
-        nota = resolver_midia(a.livro, "livro")
-        chave = link(nota or a.livro)
-        ls = lista(fm, "leitura")
-        existente = next((x for x in ls if x.get("livro") == chave), None)
-        if existente is not None:
-            if a.progresso:
-                existente["progresso"] = a.progresso
-        else:
-            ls.append(item(livro=chave, progresso=a.progresso))
-        r["valor"] = {"livro": chave, "progresso": a.progresso}
-        if nota:
+    elif a.cmd in ("leitura", "filme", "serie"):
+        tipo = {"leitura": "livro"}.get(a.cmd, a.cmd)
+        nome = a.livro if a.cmd == "leitura" else a.titulo
+        nota = resolver_midia(nome, tipo) if vault else None
+        titulo = nome_da_obra(nota or nome)
+        _dia(con, d, origem)
+        atual = _consumo(con, d, tipo, titulo)
+        if a.cmd == "leitura":
+            novo = item(progresso=a.progresso)
+            r["valor"] = {"livro": link(titulo), "progresso": a.progresso}
             st = "concluido" if a.terminei else "em_andamento"
-            r["midia"] = atualizar_midia(nota, data, status=st, progresso=a.progresso)
+            mud = {"progresso": a.progresso}
+        elif a.cmd == "filme":
+            novo = {}
+            r["valor"] = link(titulo)
+            st, mud = ("em_andamento" if a.comecei else "concluido"), {}
         else:
-            r["aviso"] = f"livro sem nota em {PASTA_ENTRETENIMENTO}/livros: {a.livro}"
-
-    elif a.cmd == "filme":
-        nota = resolver_midia(a.titulo, "filme")
-        chave = link(nota or a.titulo)
-        fs = lista(fm, "filmes")
-        if chave in fs:
-            r["status"] = "duplicado"
-        else:
-            fs.append(chave)
-        r["valor"] = chave
-        if nota:
-            st = "em_andamento" if a.comecei else "concluido"
-            r["midia"] = atualizar_midia(nota, data, status=st)
-        else:
-            r["aviso"] = f"filme sem nota em {PASTA_ENTRETENIMENTO}/filmes: {a.titulo}"
-
-    elif a.cmd == "serie":
-        nota = resolver_midia(a.titulo, "serie")
-        chave = link(nota or a.titulo)
-        ss = lista(fm, "series")
-        existente = next((x for x in ss if x.get("serie") == chave), None)
-        novo = item(serie=chave, episodios=a.episodios, ate=a.ate)
-        if existente is not None:
-            if all(existente.get(k) == v for k, v in novo.items()):
-                r["status"] = "duplicado"
-            existente.update(novo)
-        else:
-            ss.append(novo)
-        r["valor"] = dict(novo)
-        if nota:
-            mud = {}
+            novo = item(episodios=a.episodios, ate=a.ate)
+            r["valor"] = {"serie": link(titulo), **novo}
+            st = "concluido" if a.terminei else "em_andamento"
             m = re.match(r"^T(\d+)E(\d+)$", a.ate or "", re.I)
-            if m:
-                mud = {"temporada": int(m.group(1)), "episodio": int(m.group(2))}
-            st = "concluido" if a.terminei else "em_andamento"
-            r["midia"] = atualizar_midia(nota, data, status=st, **mud)
-        else:
-            r["aviso"] = f"série sem nota em {PASTA_ENTRETENIMENTO}/series: {a.titulo}"
+            mud = {"temporada": int(m.group(1)), "episodio": int(m.group(2))} if m else {}
+        if atual is None:
+            E.inserir(con, "consumos", {"data": d, "tipo": tipo, "titulo": titulo, **novo}, origem)
+        elif not E.alterar(con, "consumos", atual["id"], novo, origem) and a.cmd != "leitura":
+            r["status"] = "duplicado"
+        if nota:
+            midia = (nota, st, mud)
+        elif vault:
+            pasta = {"livro": "livros", "filme": "filmes", "serie": "series"}[tipo]
+            r["aviso"] = f"{a.cmd if a.cmd != 'leitura' else 'livro'} sem nota em {PASTA_ENTRETENIMENTO}/{pasta}: {nome}"
 
     elif a.cmd == "remover":
-        alvo = fm.get(a.chave)
-        if alvo is None:
-            raise Erro(f"campo {a.chave!r} não existe nesse dia")
-        if a.indice is None or not isinstance(alvo, list):
-            r["valor"] = json.loads(json.dumps(alvo, default=str))
-            del fm[a.chave]
+        if a.chave in ("sono", "humor"):
+            linhas = _linhas(con, "dias", d)
+            dia = linhas[0] if linhas else None
+            campos = ("dormiu", "acordou", "sono_qualidade") if a.chave == "sono" else ("humor",)
+            if dia is None or all(dia[k] is None for k in campos):
+                raise Erro(f"campo {a.chave!r} não existe nesse dia")
+            r["valor"] = (item(dormiu=dia["dormiu"], acordou=dia["acordou"], qualidade=dia["sono_qualidade"])
+                          if a.chave == "sono" else dia["humor"])
+            E.alterar(con, "dias", dia["id"], dict.fromkeys(campos), origem)
         else:
-            r["valor"] = json.loads(json.dumps(alvo.pop(a.indice), default=str))
+            alvo = LISTA[a.chave]
+            linhas = (_linhas(con, alvo, d) if alvo in ("exercicios", "gastos")
+                      else _linhas(con, "consumos", d, tipo=alvo))
+            if not linhas:
+                raise Erro(f"campo {a.chave!r} não existe nesse dia")
+            if a.indice is None:
+                escolhidas = linhas
+                r["valor"] = [_como_frontmatter(a.chave, x) for x in linhas]
+            else:
+                try:
+                    escolhidas = [linhas[a.indice]]
+                except IndexError:
+                    raise Erro(f"{a.chave} tem {len(linhas)} itens nesse dia (índice começa em 0)") from None
+                r["valor"] = _como_frontmatter(a.chave, escolhidas[0])
+            for x in escolhidas:
+                E.apagar(con, "exercicios" if alvo == "exercicios" else "gastos" if alvo == "gastos" else "consumos",
+                         x["id"], origem)
         r["status"] = "removido"
 
-    gravar(path, ordenar(fm), corpo)
-    return r
+    if vault:
+        r["arquivo"] = cv.sincronizar_data(con, d)["arquivo"]
+        if midia:
+            nota, st, mud = midia
+            r["midia"] = atualizar_midia(nota, data, status=st, **mud)
+            cv.importar_arquivo(con, nota)
+    E.resolver_consumos(con)
+    return json.loads(json.dumps(r, default=str))
 
 
 def parser() -> argparse.ArgumentParser:

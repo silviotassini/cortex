@@ -173,11 +173,23 @@ Cada fase deixa o sistema funcionando e pode virar um commit independente.
   Projetos: os campos vêm de `projetos`, mas "em aberto"/histórico continuam no corpo da nota.
   Ficou para a F3: `acao_midia` (web) ainda lê o frontmatter, porque é caminho de escrita.
 
-**F3 · Inverter o dono das métricas do diário**
+**F3 · Inverter o dono das métricas do diário** — ✅ feita em 30/11/2026
 - `diario.py`, as ações da web e as ferramentas MCP gravam no banco (+ `mudancas`).
 - O conector do vault exporta para o frontmatter e importa as edições manuais (3 vias + `conflitos`).
 - Tela de conflitos na web. Atualizar as skills do Hermes, se mudarem de comando.
 - O `schema.py` vira validação das entidades no banco (o validador do vault continua para o export).
+- Feito: migração 3 (`mudancas`, `conflitos`; o espelho do diário da F2 é refeito com ids);
+  `entidades.inserir/alterar/apagar` normalizam pelos tipos das colunas (o hash do banco e o do
+  arquivo batem) e registram em `mudancas`; `conectores/vault_diario.py` faz as 3 vias por
+  registro e só reescreve os campos que mudaram. Itens de `exercicio`/`gastos` ganharam um `id`
+  curto no frontmatter (primeira sincronização: 74 linhas `id:` em 31 notas, nada mais);
+  leitura/filmes/séries são casados pelo título. `cortex.diario` manteve a interface (o Hermes não
+  muda) e grava numa transação só: sincroniza a nota do dia antes (traz edições manuais), grava no
+  banco, sincroniza de novo (exporta). `cortex atualizar --simular --diff` roda numa cópia do banco.
+  Conflitos aparecem em Pendências. Validação: as 13 telas e as saídas do MCP idênticas às da F2.
+  O `schema.py` continua validando o vault (agora também ids repetidos); a validação na gravação
+  é a do `cortex.diario` (categorias, tipos de exercício, horários).
+  Ficou para a F4: o status/progresso das obras ainda é gravado na nota da obra.
 
 **F4 · Mídia e projetos** no mesmo esquema da F3. O corpo da nota continua sendo do vault.
 

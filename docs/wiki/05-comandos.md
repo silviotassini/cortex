@@ -12,6 +12,7 @@ uv run cortex atualizar --so google     # só um conector (pode repetir --so)
 uv run cortex conectores                # quais conectores rodam e por quê
 uv run cortex atualizar --sem-vetores   # rápido, sem embeddings (busca por texto continua)
 uv run cortex atualizar --forcar        # reprocessa todas as notas (após mudar o indexador)
+uv run cortex atualizar --simular --diff   # o que gravaria no vault, sem gravar (usa cópia do banco)
 uv run cortex buscar "levei minha mãe ao médico"
 uv run cortex buscar "parser UFDR" --tipo projeto --limite 10
 uv run cortex perguntar "o que achei dos filmes de ficção científica?"   # GLM responde com fontes [n]
@@ -24,7 +25,9 @@ uv run cortex mcp                       # servidor MCP stdio (o Hermes inicia so
 
 ## Métricas do diário (`cortex.diario`)
 
-Idempotente: repetir o mesmo comando devolve `"status": "duplicado"`. Saída sempre em JSON.
+Grava no banco (o dono das métricas) e, com o vault ligado, no frontmatter da nota do dia; tudo
+numa transação. Idempotente: repetir o mesmo comando devolve `"status": "duplicado"`. Saída
+sempre em JSON. Se a nota do dia estiver com o frontmatter quebrado, devolve `erro` e não grava.
 `--data` aceita `YYYY-MM-DD`, `hoje` (padrão) ou `ontem`.
 
 ```bash

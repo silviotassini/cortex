@@ -30,18 +30,31 @@ uv run cortex atualizar --forcar                   # se mudou o indexador/trecho
 
 ## Banco
 
-- `~/.local/share/cortex/cerebro.db` — hoje ainda é **descartável**: tudo vem do vault e do Google.
-  Isso deixa de valer a partir da F3 do [plano do banco central](11-banco-central.md); por isso já existe backup.
-- Recriar do zero: apague o arquivo e rode `uv run cortex atualizar` (com o servidor de embeddings acessível; ~25 s).
+- `~/.local/share/cortex/cerebro.db` — desde a F3 do [plano do banco central](11-banco-central.md)
+  é o **dono das métricas do diário**. Como o vault recebe uma cópia delas, ainda dá para recriar
+  do zero (apague o arquivo e rode `uv run cortex atualizar`, ~25 s), mas perde o histórico
+  (`mudancas`) e os conflitos. Prefira restaurar um backup.
 - Tabelas de busca (derivadas): `notas`, `trechos`, `trechos_fts` (FTS5), `trechos_vec` (sqlite-vec),
   `eventos` (linhas do diário). Espelho do Google: `g_eventos`, `g_tarefas`. Controle: `meta`.
-- **Modelo canônico** (F2): `dias` (sono, humor), `exercicios`, `gastos`, `consumos` (leitura,
+- **Modelo canônico**: `dias` (sono, humor), `exercicios`, `gastos`, `consumos` (leitura,
   filmes e séries do dia, ligados à obra por `midia_id`), `midias`, `projetos`. Ids UUIDv7;
-  `apagado` é a lápide (as consultas filtram `apagado IS NULL`). Hoje são preenchidas pelo
-  conector do vault; métricas, estante, pendências e as ferramentas MCP já leem daqui.
-- `vinculos`: de qual registro externo veio cada entidade (`fonte`, `id_externo` como
-  `01-Diario/2026-11-30.md#gastos[2]`, `origem` = arquivo) e o hash no último sync. Itens de
-  lista são casados pela posição até a F3 dar um id a cada um.
+  `apagado` é a lápide (as consultas filtram `apagado IS NULL`). Métricas, estante, pendências e
+  as ferramentas MCP leem daqui. Donos: o banco para as quatro primeiras (F3); o vault ainda para
+  `midias` e `projetos` (F4).
+- `vinculos`: como cada entidade se liga a um registro externo (`fonte`, `id_externo` como
+  `01-Diario/2026-11-30.md#gastos:m7q2rd`, `origem` = arquivo) e `hash_base`, o hash do último
+  ponto em que banco e arquivo concordavam.
+- **Sincronização do diário em 3 vias** (`conectores/vault_diario.py`), a cada `atualizar` e a cada
+  gravação do `cortex.diario`/da web: só o arquivo mudou → importa (edição no Obsidian); só o banco
+  mudou → escreve no frontmatter; os dois mudaram → vence o mais recente e o outro valor vai para
+  `conflitos` (aparece em Pendências, com "Manter" / "Usar o outro"). O arquivo só é reescrito
+  quando algum valor muda, e só os campos que mudaram.
+- `mudancas`: histórico de toda gravação nas entidades (`origem` cli/web/vault/conflito, antes e
+  depois em JSON). Ex.: `SELECT * FROM mudancas WHERE entidade = 'gastos' ORDER BY id DESC LIMIT 20`.
+- Nota do diário com frontmatter ilegível: o `atualizar` avisa e não mexe nos registros daquele
+  dia; o `cortex.diario` devolve erro até a nota ser corrigida.
+- `cortex atualizar --simular [--diff]`: roda numa cópia temporária do banco e não grava no vault;
+  mostra quais arquivos seriam reescritos.
 - Mudou o mapeamento frontmatter → entidades (`conectores/vault.py`)? Suba `VERSAO_ENTIDADES`:
   o próximo `atualizar` repassa todas as notas.
 - **Migrações:** a versão do esquema fica em `PRAGMA user_version`; `db.MIGRACOES` é a lista de

@@ -299,16 +299,18 @@ def pendencias(cn) -> dict:
         if dias is None or dias >= 30:
             projetos.append({**p, "dias": dias})
 
-    grupos = {"atrasadas": atrasadas, "sem_data": sem_data, "faltas": faltas, "sem_diario": sem_diario, "paradas": paradas,
-              "sem_nota": sem_nota, "projetos": projetos}
+    grupos = {"conflitos": conflitos(cn), "atrasadas": atrasadas, "sem_data": sem_data, "faltas": faltas,
+              "sem_diario": sem_diario, "paradas": paradas, "sem_nota": sem_nota, "projetos": projetos}
     return {**grupos, "total": sum(len(v) for k, v in grupos.items() if k != "sem_data")}
 
 
 def contar_pendencias(cn) -> int:
-    """Só o que pede ação logo: tarefas atrasadas + métricas que parecem faltar nos últimos 7 dias."""
+    """Só o que pede ação logo: conflitos de sincronização, tarefas atrasadas e métricas que
+    parecem faltar nos últimos 7 dias."""
     hs = c.hoje().isoformat()
     n = cn.execute("SELECT count(*) FROM g_tarefas WHERE status = 'needsAction' AND vencimento < ?",
                    (hs,)).fetchone()[0]
+    n += cn.execute("SELECT count(*) FROM conflitos WHERE resolvido IS NULL").fetchone()[0]
     semana = (c.hoje() - dt.timedelta(days=6)).isoformat()
     return n + len(c.metricas_nao_registradas(cn, semana, hs)["possiveis_faltas"])
 
@@ -319,16 +321,17 @@ class AcaoInvalida(ValueError):
     pass
 
 
-def _rodar_diario(args: list[str]) -> dict:
-    r = d.executar(d.parser().parse_args(args))
-    if r.get("status") == "erro":
-        raise AcaoInvalida(r.get("erro"))
+def _rodar_diario(cn, args: list[str]) -> dict:
+    try:
+        r = d.executar(d.parser().parse_args(args), con=cn, origem="web")
+    except d.Erro as e:
+        raise AcaoInvalida(str(e)) from None
     return r
 
 
 def acao_midia(cn, caminho: str, acao: str, valor: str = "") -> dict:
     """Avança episódio, registra progresso ou marca como terminado — sempre pelo cortex.diario,
-    que grava a métrica no diário de hoje e atualiza a nota da obra."""
+    que grava o consumo no banco (e no diário de hoje) e atualiza a nota da obra."""
     r = cn.execute("SELECT tipo, fm FROM notas WHERE caminho = ? AND tipo IN ('filme','serie','livro')",
                    (caminho,)).fetchone()
     if not r:
@@ -340,29 +343,95 @@ def acao_midia(cn, caminho: str, acao: str, valor: str = "") -> dict:
         t, e = int(fm.get("temporada") or 1), int(fm.get("episodio") or 0) + 1
         if fm.get("total_episodios") and e > int(fm["total_episodios"]):
             raise AcaoInvalida("já está no último episódio da temporada")
-        linha = cn.execute("SELECT fm FROM notas WHERE tipo = 'diario' AND data = ?",
-                           (c.hoje().isoformat(),)).fetchone()
-        hoje = json.loads(linha["fm"]) if linha else {}
-        ja = next((s.get("episodios") or 0 for s in hoje.get("series") or []
-                   if c.normalizar(str(s.get("serie", "")).strip("[]")) == c.normalizar(nome)), 0)
-        res = _rodar_diario(["serie", nome, "--ate", f"T{t}E{e}", "--episodios", str(ja + 1)])
+        ja = next((r["episodios"] or 0 for r in cn.execute(
+            "SELECT titulo, episodios FROM consumos WHERE data = ? AND tipo = 'serie' AND apagado IS NULL",
+            (c.hoje().isoformat(),)) if c.normalizar(r["titulo"]) == c.normalizar(nome)), 0)
+        res = _rodar_diario(cn, ["serie", nome, "--ate", f"T{t}E{e}", "--episodios", str(ja + 1)])
     elif acao == "terminei":
         cmd = {"serie": ["serie", nome, "--terminei"], "filme": ["filme", nome],
                "livro": ["leitura", nome, "--terminei"]}[tipo]
-        res = _rodar_diario(cmd)
+        res = _rodar_diario(cn, cmd)
     elif acao == "progresso" and tipo == "livro":
         valor = valor.strip()
         if not valor or len(valor) > 40:
             raise AcaoInvalida("progresso vazio ou longo demais (ex.: 120/250 ou 45%)")
         if re.fullmatch(r"\d+", valor) and fm.get("paginas"):
             valor = f"{valor}/{fm['paginas']}"
-        res = _rodar_diario(["leitura", nome, "--progresso", valor])
+        res = _rodar_diario(cn, ["leitura", nome, "--progresso", valor])
     else:
         raise AcaoInvalida("ação desconhecida")
-    reindexar(cn)
     return res
 
 
-def reindexar(cn) -> None:
-    from ..conectores import atualizar
-    atualizar(cn, so=("vault",), vetores=False)
+# ---------------------------------------------------------------- Conflitos de sincronização
+
+ROTULO_ENTIDADE = {"dias": "sono/humor", "exercicios": "treino", "gastos": "gasto", "consumos": "leitura/filme/série"}
+ROTULO_CAMPO = {"sono_qualidade": "sono", "distancia_km": "km", "duracao_min": "min"}
+
+
+def _resumo(entidade: str, v: dict | None) -> str:
+    if v is None:
+        return "apagado"
+    partes = []
+    primeiro = ("titulo", "descricao", "valor", "tipo", "categoria")
+    for k in sorted(v, key=lambda k: primeiro.index(k) if k in primeiro else len(primeiro)):
+        x = v[k]
+        if x is None or k == "data" or (entidade == "consumos" and k == "tipo"):
+            continue
+        if k == "valor":
+            partes.append("R$ " + f"{x:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."))
+        elif isinstance(x, float):
+            partes.append(f"{ROTULO_CAMPO.get(k, k)} {x:g}".replace(".", ","))
+        elif k in ("titulo", "descricao", "tipo", "categoria"):
+            partes.append(str(x))
+        else:
+            partes.append(f"{ROTULO_CAMPO.get(k, k)} {x}")
+    return " · ".join(partes) or "vazio"
+
+
+def conflitos(cn, so_id: int | None = None) -> list[dict]:
+    """Conflitos ainda não vistos: os dois lados mudaram o mesmo registro entre dois syncs."""
+    onde, args = ("id = ?", (so_id,)) if so_id else ("resolvido IS NULL", ())
+    out = []
+    for r in cn.execute(f"SELECT * FROM conflitos WHERE {onde} ORDER BY detectado DESC", args):
+        banco = json.loads(r["valor_banco"]) if r["valor_banco"] else None
+        externo = json.loads(r["valor_externo"]) if r["valor_externo"] else None
+        out.append({"id": r["id"], "data": r["data"], "o_que": ROTULO_ENTIDADE.get(r["entidade"], r["entidade"]),
+                    "arquivo": (r["id_externo"] or "").split("#")[0], "vencedor": r["vencedor"],
+                    "banco": _resumo(r["entidade"], banco), "externo": _resumo(r["entidade"], externo),
+                    "resolucao": r["resolucao"],
+                    "vale": ({"banco": "externo", "externo": "banco"}[r["vencedor"]]
+                             if r["resolucao"] == "trocado" else r["vencedor"])})
+    return out
+
+
+def resolver_conflito(cn, conflito_id: int, escolha: str) -> dict:
+    """`manter`: fica o valor que venceu. `trocar`: aplica o valor que perdeu (e grava no vault)."""
+    from .. import entidades as E
+    from ..conectores import estado
+
+    if escolha not in ("manter", "trocar"):
+        raise AcaoInvalida("escolha desconhecida")
+    if not cn.in_transaction:
+        cn.execute("BEGIN IMMEDIATE")
+    try:
+        r = cn.execute("SELECT * FROM conflitos WHERE id = ?", (conflito_id,)).fetchone()
+        if not r:
+            raise AcaoInvalida("conflito não encontrado")
+        if not r["resolvido"]:
+            if escolha == "trocar":
+                perdedor = r["valor_externo"] if r["vencedor"] == "banco" else r["valor_banco"]
+                if perdedor is None:
+                    E.apagar(cn, r["entidade"], r["entidade_id"], "conflito")
+                else:
+                    E.alterar(cn, r["entidade"], r["entidade_id"], json.loads(perdedor), "conflito")
+                if estado("vault")[0] and r["data"]:
+                    from ..conectores.vault import sincronizar_data
+                    sincronizar_data(cn, r["data"])
+            cn.execute("UPDATE conflitos SET resolvido = ?, resolucao = ? WHERE id = ?",
+                       (E.agora(), "trocado" if escolha == "trocar" else "mantido", conflito_id))
+        cn.commit()
+    except BaseException:
+        cn.rollback()
+        raise
+    return conflitos(cn, conflito_id)[0]

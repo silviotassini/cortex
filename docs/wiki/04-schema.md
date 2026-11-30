@@ -20,11 +20,13 @@ exercicio:
     distancia_km: 0.75
     duracao_min: 30
     obs: tiros
+    id: k3p9xa           # posto pelo cortex: identifica o item (não apague nem copie)
 gastos:
   - valor: 7.8
     descricao: Lanche
     categoria: alimentacao   # ver lista abaixo
     hora: "09:22"
+    id: m7q2rd
 leitura:
   - livro: "[[O avesso da pele]]"
     progresso: início do cap. 7
@@ -40,6 +42,10 @@ series:
 - Só aparecem as métricas registradas naquele dia; dia sem métrica tem só `tipo` e `data`.
 - A ordem das chaves é sempre `tipo, data, sono, humor, exercicio, gastos, leitura, filmes, series`.
 - Horas sempre entre aspas (`"05:30"`), para o YAML não confundir com número.
+- **O banco é o dono destas métricas** (F3): o `cortex.diario` grava no banco e o conector do
+  vault escreve aqui. Pode editar à mão no Obsidian: o próximo `cortex atualizar` (timer de 10 min)
+  importa a mudança. Item de `exercicio`/`gastos` escrito sem `id` ganha um. Leitura, filmes e
+  séries são identificados pelo título (um registro por obra e dia).
 - **Categorias de gasto:** `alimentacao, lazer, contas, saude, compras, casa, transporte, educacao,
   transferencia, outros`. Combinado: bar/restaurante/festa = lazer; lanche/mercado = alimentação;
   Pix para pessoa = transferência (não entra no total de gastos).

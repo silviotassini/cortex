@@ -3,9 +3,10 @@
 Contrato de um módulo conector (ver vault.py e google.py):
   NOME: str
   disponivel() -> str | None            None = pode rodar; senão, o motivo (ex.: sem token)
-  importar(con, forcar=False) -> dict   externo → banco; faz commit; devolve um relatório
-                                        ({"erro": ...} em falha esperada)
-  exportar(con) -> dict                 banco → externo (opcional, a partir da F3)
+  importar(con, forcar=False[, simular=False]) -> dict
+                                        sincroniza com o banco; faz commit; devolve um relatório
+                                        ({"erro": ...} em falha esperada). Quem aceita `simular`
+                                        desfaz tudo e não grava fora do banco (ex.: o vault).
 
 Conectores não escrevem na camada de busca (trechos, FTS, vetores): usam
 indexar.gravar_nota / indexar.remover_nota.
@@ -19,6 +20,7 @@ Cada conector é ligado por `<nome>.ativo` no cortex.toml:
 from __future__ import annotations
 
 import importlib
+import inspect
 import time
 
 from ..config import conector_ativo
@@ -44,10 +46,11 @@ def estado(nome: str) -> tuple[bool, dict | None]:
     return True, None
 
 
-def atualizar(con, so=None, pular=(), forcar: bool = False, vetores: bool = True) -> dict:
+def atualizar(con, so=None, pular=(), forcar: bool = False, vetores: bool = True, simular: bool = False) -> dict:
     """Roda a importação dos conectores ligados e, depois, os vetores pendentes.
 
     `so`: limita a esses conectores; `pular`: exclui estes. Um conector que falha não impede os outros.
+    `simular`: só os conectores que sabem simular (desfazem tudo e mostram o que gravariam).
     """
     for nome in (*(so or ()), *pular):
         modulo(nome)  # nome desconhecido → KeyError, em vez de rodar nada em silêncio
@@ -61,13 +64,17 @@ def atualizar(con, so=None, pular=(), forcar: bool = False, vetores: bool = True
             r[nome] = relatorio
             continue
         t = time.time()
+        if simular and "simular" not in inspect.signature(modulo(nome).importar).parameters:
+            r[nome] = {"pulado": "não sabe simular"}
+            continue
         try:
-            r[nome] = modulo(nome).importar(con, forcar=forcar)
+            kw = {"simular": True} if simular else {}
+            r[nome] = modulo(nome).importar(con, forcar=forcar, **kw)
         except Exception as e:
             con.rollback()
             r[nome] = {"erro": f"{type(e).__name__}: {e}"}
         r[nome]["segundos"] = round(time.time() - t, 1)
-    if vetores:
+    if vetores and not simular:
         from ..indexar import gerar_vetores
         r["vetores"] = gerar_vetores(con)
     r["segundos"] = round(time.time() - t0, 1)

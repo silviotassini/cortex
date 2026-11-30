@@ -1,6 +1,7 @@
 """CLI do cortex.
 
   cortex atualizar [--forcar] [--so vault] [--sem-google] [--sem-vetores]   # conectores (usado pelo timer)
+  cortex atualizar --simular [--diff]                         # mostra o que gravaria, sem gravar nada
   cortex conectores                                            # quais conectores rodam e por quê
   cortex buscar "texto" [--tipo filme] [--limite 5]
   cortex perguntar "pergunta" [--tipo diario]                # resposta do GLM com fontes
@@ -26,6 +27,8 @@ def main(argv=None) -> int:
     a.add_argument("--so", action="append", metavar="CONECTOR", help="só este conector (pode repetir)")
     a.add_argument("--sem-google", action="store_true")
     a.add_argument("--sem-vetores", action="store_true")
+    a.add_argument("--simular", action="store_true", help="não grava nada; mostra o que mudaria no vault")
+    a.add_argument("--diff", action="store_true", help="com --simular: imprime o diff de cada arquivo")
     b = sub.add_parser("buscar")
     b.add_argument("consulta")
     b.add_argument("--tipo")
@@ -79,7 +82,10 @@ def main(argv=None) -> int:
         return 0
 
     from . import db
-    con = db.conectar()
+    if args.cmd == "atualizar" and args.simular:
+        con = db.conectar(db.copia_temporaria())  # nem a migração do banco é gravada
+    else:
+        con = db.conectar()
     if args.cmd == "backup":
         from .config import BACKUP_MANTER, BACKUP_PASTA
         manter = BACKUP_MANTER if args.manter is None else args.manter
@@ -88,8 +94,14 @@ def main(argv=None) -> int:
     if args.cmd == "atualizar":
         from . import conectores
         r = conectores.atualizar(con, so=args.so, pular=("google",) if args.sem_google else (),
-                                 forcar=args.forcar, vetores=not args.sem_vetores)
-        print(json.dumps(r, ensure_ascii=False))
+                                 forcar=args.forcar, vetores=not args.sem_vetores, simular=args.simular)
+        if args.simular:
+            exportaria = (r.get("vault") or {}).pop("exportaria", [])
+            r["vault"]["arquivos"] = [x["arquivo"] for x in exportaria] if "vault" in r else []
+            if args.diff:
+                for x in exportaria:
+                    print(x["diff"])
+        print(json.dumps(r, ensure_ascii=False, indent=2 if args.simular else None))
         return 1 if conectores.houve_erro(r) else 0
     if args.cmd == "buscar":
         from .consultas import buscar

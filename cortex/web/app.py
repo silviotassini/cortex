@@ -365,6 +365,16 @@ def acao_tarefa(request: Request, tarefa_id: str, feita: str = Form("1"), contex
     return render(request, "_tarefa.html", t=dict(r), contexto=contexto)
 
 
+@app.post("/acao/conflito/{conflito_id}", response_class=HTMLResponse)
+def acao_conflito(request: Request, conflito_id: int, escolha: str = Form(...)):
+    cn = con()
+    try:
+        k = v2.resolver_conflito(cn, conflito_id, escolha)
+    except (v2.AcaoInvalida, ValueError, KeyError) as e:
+        return HTMLResponse(f'<li class="erro">{html.escape(str(e))[:200]}</li>')
+    return render(request, "_conflito.html", k=k)
+
+
 @app.post("/acao/midia", response_class=HTMLResponse)
 def acao_midia(request: Request, caminho: str = Form(...), acao: str = Form(...), valor: str = Form("")):
     cn = con()

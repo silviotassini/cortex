@@ -100,6 +100,10 @@ def validar_diario(path: Path) -> list[tuple[str, str]]:
             out.append(("erro", f"gasto com valor não numérico {g.get('valor')!r}"))
         if g.get("categoria") not in CATEGORIAS_GASTO:
             out.append(("erro", f"gasto.categoria inválida {g.get('categoria')!r}"))
+    for lista in ("exercicio", "gastos"):  # o id liga o item ao registro do banco (F3)
+        ids = [str(x.get("id")) for x in fm.get(lista) or [] if isinstance(x, dict) and x.get("id")]
+        for repetido in sorted({i for i in ids if ids.count(i) > 1}):
+            out.append(("erro", f"{lista}: id {repetido} repetido (item copiado?) — apague o id da cópia"))
     return out
 
 

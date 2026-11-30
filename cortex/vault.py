@@ -30,7 +30,10 @@ def _yaml() -> YAML:
 
 def ler(path: Path) -> tuple[CommentedMap, str]:
     """Retorna (frontmatter, corpo). Nota sem frontmatter devolve mapa vazio."""
-    texto = path.read_text(encoding="utf-8")
+    return ler_texto(path.read_text(encoding="utf-8"))
+
+
+def ler_texto(texto: str) -> tuple[CommentedMap, str]:
     if texto.startswith("---\n"):
         fim = texto.find("\n---", 4)
         if fim != -1:
@@ -49,13 +52,16 @@ def dump_fm(fm: CommentedMap) -> str:
     return buf.getvalue()
 
 
-def gravar(path: Path, fm: CommentedMap, corpo: str) -> None:
+def texto(fm: CommentedMap, corpo: str) -> str:
     if corpo and not corpo.startswith("\n"):
         corpo = "\n" + corpo  # uma linha em branco entre o frontmatter e o corpo
-    texto = f"---\n{dump_fm(fm)}---\n{corpo}"
+    return f"---\n{dump_fm(fm)}---\n{corpo}"
+
+
+def gravar(path: Path, fm: CommentedMap, corpo: str) -> None:
     # Grava no mesmo arquivo (não via tmp + rename) para preservar a data de
     # criação (birth time) do arquivo, que o indexador usa como data da nota.
-    path.write_text(texto, encoding="utf-8")
+    path.write_text(texto(fm, corpo), encoding="utf-8")
 
 
 def normalizar(s: str) -> str:

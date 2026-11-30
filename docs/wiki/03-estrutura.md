@@ -9,21 +9,22 @@ cortex/
 │   ├── config.py              caminhos e variáveis de ambiente (banco, embeddings, Google)
 │   ├── vault.py               ler/gravar notas (ruamel.yaml), achar obra pelo nome
 │   ├── schema.py              schema canônico + validador (`python -m cortex.schema`)
-│   ├── diario.py              grava métricas no frontmatter do diário (`python -m cortex.diario`)
-│   ├── db.py                  esquema SQLite, conexão, migrações leves
+│   ├── diario.py              grava métricas do diário no banco e na nota do dia (`python -m cortex.diario`)
+│   ├── db.py                  esquema SQLite, conexão, migrações versionadas, backup
 │   ├── embed.py               cliente de embeddings (OpenAI-compatível; Nemotron na DGX02 via ~/.config/cortex/env)
 │   ├── indexar.py             camada de busca: trechos, FTS, vetores e eventos derivados de `notas`
-│   ├── entidades.py           modelo canônico: grava dias/exercícios/gastos/mídias/consumos/projetos com vínculos
+│   ├── entidades.py           modelo canônico: inserir/alterar/apagar com histórico (`mudancas`) e vínculos
 │   ├── conectores/            origens de dados (contrato em __init__.py)
-│   │   ├── vault.py           importa o vault (incremental, por hash)
+│   │   ├── vault.py           sincroniza o vault (incremental, por hash; `--simular`)
+│   │   ├── vault_diario.py    diário ↔ banco em 3 vias (exporta, importa edições, conflitos)
 │   │   └── google.py          espelho da Agenda/Tarefas; concluir/reabrir tarefa
 │   ├── consultas.py           buscar, ler_nota, diario, metricas, agenda, tarefas, linha do tempo…
 │   ├── mcp_server.py          servidor MCP (11 ferramentas) para o Hermes
 │   └── web/
 │       ├── app.py             rotas FastAPI, filtros de data, proteção de escrita
-│       ├── v2.py              dados de Métricas, Pendências e ações sobre mídia
+│       ├── v2.py              dados de Métricas, Pendências, ações sobre mídia e conflitos
 │       ├── templates/         base, hoje, linha, estante, busca, nota, metricas, pendencias,
-│       │                      e parciais (_tarefa, _obra, _resultados, _linha_dias)
+│       │                      e parciais (_tarefa, _obra, _conflito, _resultados, _linha_dias)
 │       └── static/            style.css, htmx.min.js, icone.svg, icone-192/512.png
 ├── deploy/
 │   ├── instalar.sh            instala timer + web app no systemd --user

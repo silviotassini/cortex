@@ -40,7 +40,8 @@ Datas aceitam `YYYY-MM-DD`, `hoje`, `ontem`, `amanha` e `YYYY-MM` (mês inteiro)
 Cada acontecimento com métrica tem **duas gravações**:
 
 1. **Texto** — `~/scripts/obsidian_diary_creator.py` acrescenta `- HH:MM — texto` em Acontecimentos.
-2. **Métrica** — `cortex.diario` grava no frontmatter (ver [05-comandos](05-comandos.md)).
+2. **Métrica** — `cortex.diario` grava no banco e no frontmatter da nota do dia (ver [05-comandos](05-comandos.md)).
+   A interface não mudou na F3: mesmos comandos, mesmos status, `remover` pelo índice do `mostrar`.
 
 Desde 25/11 o script **detecta** métricas (acordei, R$, nadei/corri, li, episódio, filme) e devolve
 no JSON:

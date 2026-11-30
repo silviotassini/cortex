@@ -385,7 +385,7 @@ PADROES_METRICA = [
 
 
 def metricas_nao_registradas(con, de: str | None = None, ate: str | None = None) -> dict:
-    """Rede de segurança: acontecimentos que parecem métrica mas não estão no frontmatter."""
+    """Rede de segurança: acontecimentos que parecem métrica mas não foram registrados."""
     d0, d1 = periodo(de, ate, dias_padrao=14)
     faltando = []
     metricas_de = {d: m for d, _, m in dias_registrados(con, d0, d1)}
