@@ -162,11 +162,16 @@ Cada fase deixa o sistema funcionando e pode virar um commit independente.
 - `google_sync.py` → `conectores/google.py`; parte de leitura do `indexar.py` → `conectores/vault.py`.
 - `cortex atualizar` passa a iterar os conectores habilitados.
 
-**F2 · Modelo canônico, vault ainda dono**
+**F2 · Modelo canônico, vault ainda dono** — ✅ feita em 30/11/2026
 - Criar `dias`, `exercicios`, `gastos`, `midias`, `consumos`, `projetos`, `vinculos`.
 - O conector do vault importa o frontmatter para essas tabelas.
 - `consultas.py` (métricas, estante, pendências) passa a ler das tabelas novas, não do JSON `fm`.
 - Validação: comparar as telas de Métricas antes e depois (mesmos números).
+- Feito: migração 2; `entidades.sincronizar` (diff por origem com lápides); a leitura passa por
+  `consultas.dias_registrados`. Diferenças aceitas: títulos sem `[[ ]]` nas saídas do MCP e
+  `midia` sem data ordenada por título (antes: data de modificação do arquivo).
+  Projetos: os campos vêm de `projetos`, mas "em aberto"/histórico continuam no corpo da nota.
+  Ficou para a F3: `acao_midia` (web) ainda lê o frontmatter, porque é caminho de escrita.
 
 **F3 · Inverter o dono das métricas do diário**
 - `diario.py`, as ações da web e as ferramentas MCP gravam no banco (+ `mudancas`).

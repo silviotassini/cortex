@@ -13,6 +13,7 @@ cortex/
 │   ├── db.py                  esquema SQLite, conexão, migrações leves
 │   ├── embed.py               cliente de embeddings (OpenAI-compatível; Nemotron na DGX02 via ~/.config/cortex/env)
 │   ├── indexar.py             camada de busca: trechos, FTS, vetores e eventos derivados de `notas`
+│   ├── entidades.py           modelo canônico: grava dias/exercícios/gastos/mídias/consumos/projetos com vínculos
 │   ├── conectores/            origens de dados (contrato em __init__.py)
 │   │   ├── vault.py           importa o vault (incremental, por hash)
 │   │   └── google.py          espelho da Agenda/Tarefas; concluir/reabrir tarefa

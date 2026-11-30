@@ -33,8 +33,17 @@ uv run cortex atualizar --forcar                   # se mudou o indexador/trecho
 - `~/.local/share/cortex/cerebro.db` — hoje ainda é **descartável**: tudo vem do vault e do Google.
   Isso deixa de valer a partir da F3 do [plano do banco central](11-banco-central.md); por isso já existe backup.
 - Recriar do zero: apague o arquivo e rode `uv run cortex atualizar` (com o servidor de embeddings acessível; ~25 s).
-- Tabelas: `notas`, `trechos`, `trechos_fts` (FTS5), `trechos_vec` (sqlite-vec), `eventos`
-  (linhas do diário), `g_eventos`, `g_tarefas`, `meta`.
+- Tabelas de busca (derivadas): `notas`, `trechos`, `trechos_fts` (FTS5), `trechos_vec` (sqlite-vec),
+  `eventos` (linhas do diário). Espelho do Google: `g_eventos`, `g_tarefas`. Controle: `meta`.
+- **Modelo canônico** (F2): `dias` (sono, humor), `exercicios`, `gastos`, `consumos` (leitura,
+  filmes e séries do dia, ligados à obra por `midia_id`), `midias`, `projetos`. Ids UUIDv7;
+  `apagado` é a lápide (as consultas filtram `apagado IS NULL`). Hoje são preenchidas pelo
+  conector do vault; métricas, estante, pendências e as ferramentas MCP já leem daqui.
+- `vinculos`: de qual registro externo veio cada entidade (`fonte`, `id_externo` como
+  `01-Diario/2026-11-30.md#gastos[2]`, `origem` = arquivo) e o hash no último sync. Itens de
+  lista são casados pela posição até a F3 dar um id a cada um.
+- Mudou o mapeamento frontmatter → entidades (`conectores/vault.py`)? Suba `VERSAO_ENTIDADES`:
+  o próximo `atualizar` repassa todas as notas.
 - **Migrações:** a versão do esquema fica em `PRAGMA user_version`; `db.MIGRACOES` é a lista de
   funções, uma por versão, aplicadas em ordem ao abrir o banco (cada uma numa transação). Para mudar
   o esquema, acrescente uma função no fim da lista; nunca edite uma já publicada. Se o código for

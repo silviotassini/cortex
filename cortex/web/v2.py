@@ -79,8 +79,7 @@ def _semanas(d0: str, d1: str) -> list[tuple[str, str]]:
 
 def dados_metricas(cn, p: str) -> dict:
     d0, d1, rotulo = periodo(p)
-    dias = [(r["data"], json.loads(r["fm"])) for r in cn.execute(
-        "SELECT data, fm FROM notas WHERE tipo = 'diario' AND data BETWEEN ? AND ? ORDER BY data", (d0, d1))]
+    dias = [(data, m) for data, _, m in c.dias_registrados(cn, d0, d1)]
     if dias and dias[0][0] > d0:  # não desenha semanas anteriores ao primeiro diário
         d0 = dias[0][0]
 
@@ -172,9 +171,7 @@ def dados_metricas(cn, p: str) -> dict:
 
 def _dias_do_periodo(cn, p: str):
     d0, d1, rotulo = periodo(p)
-    dias = [(r["data"], r["caminho"], json.loads(r["fm"])) for r in cn.execute(
-        "SELECT data, caminho, fm FROM notas WHERE tipo = 'diario' AND data BETWEEN ? AND ? "
-        "ORDER BY data DESC", (d0, d1))]
+    dias = c.dias_registrados(cn, d0, d1, desc=True)
     if dias and dias[-1][0] > d0:
         d0 = dias[-1][0]
     return d0, d1, rotulo, dias
@@ -277,17 +274,14 @@ def pendencias(cn) -> dict:
     faltas.sort(key=lambda x: (x["data"], x["hora"] or ""), reverse=True)
 
     existentes = {r["data"] for r in cn.execute(
-        "SELECT data FROM notas WHERE tipo = 'diario' AND data >= ?", ((h - dt.timedelta(days=14)).isoformat(),))}
+        "SELECT data FROM dias WHERE apagado IS NULL AND data >= ?", ((h - dt.timedelta(days=14)).isoformat(),))}
     sem_diario = [(h - dt.timedelta(days=i)).isoformat() for i in range(1, 15)
                   if (h - dt.timedelta(days=i)).isoformat() not in existentes]
 
     # mídia em andamento sem sinal de vida há 21+ dias (nem início, nem menção no diário)
     ultima = {}
-    for r in cn.execute("SELECT data, fm FROM notas WHERE tipo = 'diario' ORDER BY data"):
-        fm = json.loads(r["fm"])
-        for x in (fm.get("leitura") or []) + (fm.get("series") or []) + (fm.get("filmes") or []):
-            nome = x.get("livro") or x.get("serie") if isinstance(x, dict) else x
-            ultima[c.normalizar(str(nome).strip("[]"))] = r["data"]
+    for r in cn.execute("SELECT data, titulo FROM consumos WHERE apagado IS NULL ORDER BY data, rowid"):
+        ultima[c.normalizar(r["titulo"])] = r["data"]
     paradas = []
     for o in c.midia(cn, status="em_andamento")["itens"]:
         chave = c.normalizar(o["nota_arquivo"].rsplit("/", 1)[-1][:-3])

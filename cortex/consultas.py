@@ -134,6 +134,63 @@ def buscar(con, consulta: str, tipo: str | None = None, pasta: str | None = None
     return out
 
 
+# ---------------------------------------------------------------- entidades (modelo canônico)
+
+def _inteiro(v):
+    return int(v) if isinstance(v, float) and v.is_integer() else v
+
+
+def _sem_vazios(d: dict) -> dict:
+    return {k: v for k, v in d.items() if v is not None}
+
+
+def _origem(tabela: str) -> str:
+    """JOIN que traz o arquivo do vault de onde o registro veio (NULL se não veio do vault)."""
+    return f"LEFT JOIN vinculos v ON v.entidade = '{tabela}' AND v.entidade_id = t.id AND v.fonte = 'vault'"
+
+
+CHAVE_CONSUMO = {"livro": "leitura", "filme": "filmes", "serie": "series"}
+
+
+def _consumo(r) -> dict | str:
+    if r["tipo"] == "filme":
+        return r["titulo"]
+    if r["tipo"] == "livro":
+        return _sem_vazios({"livro": r["titulo"], "progresso": r["progresso"]})
+    return _sem_vazios({"serie": r["titulo"], "episodios": r["episodios"], "ate": r["ate"]})
+
+
+def dias_registrados(con, d0: str = "0000-00-00", d1: str = "9999-12-31",
+                     desc: bool = False) -> list[tuple[str, str | None, dict]]:
+    """[(data, arquivo de origem, métricas)] dos dias com diário no período.
+
+    As métricas têm o formato do frontmatter do diário (sono, humor, exercicio, gastos,
+    leitura, filmes, series), mas vêm das tabelas do modelo canônico.
+    """
+    dias: dict[str, tuple[str | None, dict]] = {}
+    for r in con.execute(f"SELECT t.*, v.origem FROM dias t {_origem('dias')} WHERE t.apagado IS NULL "
+                         f"AND t.data BETWEEN ? AND ? ORDER BY t.data {'DESC' if desc else 'ASC'}, t.rowid", (d0, d1)):
+        m = {}
+        sono = _sem_vazios({"dormiu": r["dormiu"], "acordou": r["acordou"], "qualidade": r["sono_qualidade"]})
+        if sono:
+            m["sono"] = sono
+        if r["humor"] is not None:
+            m["humor"] = r["humor"]
+        dias.setdefault(r["data"], (r["origem"], m))
+    for tabela, chave, item in (
+            ("exercicios", lambda r: "exercicio", lambda r: _sem_vazios({
+                "tipo": r["tipo"], "hora": r["hora"], "distancia_km": _inteiro(r["distancia_km"]),
+                "duracao_min": _inteiro(r["duracao_min"]), "obs": r["obs"]})),
+            ("gastos", lambda r: "gastos", lambda r: _sem_vazios({
+                "valor": r["valor"], "descricao": r["descricao"], "categoria": r["categoria"], "hora": r["hora"]})),
+            ("consumos", lambda r: CHAVE_CONSUMO[r["tipo"]], _consumo)):
+        for r in con.execute(f"SELECT * FROM {tabela} WHERE apagado IS NULL AND data BETWEEN ? AND ? "
+                             f"ORDER BY data, rowid", (d0, d1)):
+            if r["data"] in dias:
+                dias[r["data"]][1].setdefault(chave(r), []).append(item(r))
+    return [(d, origem, m) for d, (origem, m) in dias.items()]
+
+
 # ---------------------------------------------------------------- notas
 
 def ler_nota(con, ref: str) -> dict:
@@ -164,9 +221,9 @@ def _secao(corpo: str, nome: str) -> list[str]:
 
 def diario(con, de: str | None = None, ate: str | None = None) -> dict:
     d0, d1 = periodo(de, ate, dias_padrao=1)
+    metricas_de = {d: m for d, _, m in dias_registrados(con, d0, d1)}
     dias = []
     for r in con.execute("SELECT * FROM notas WHERE tipo = 'diario' AND data BETWEEN ? AND ? ORDER BY data", (d0, d1)):
-        fm = json.loads(r["fm"])
         dias.append({
             "data": r["data"], "nota": r["caminho"],
             "resumo": _secao(r["corpo"], "Resumo do dia"),
@@ -174,40 +231,43 @@ def diario(con, de: str | None = None, ate: str | None = None) -> dict:
                                con.execute("SELECT hora, texto FROM eventos WHERE nota_id = ? ORDER BY hora", (r["id"],))],
             "evolucao": _secao(r["corpo"], "Evolução"),
             "ideias_e_pendencias": _secao(r["corpo"], "Ideias e pendências"),
-            "metricas": {k: v for k, v in fm.items() if k not in ("tipo", "data")},
+            "metricas": metricas_de.get(r["data"], {}),
         })
     return {"de": d0, "ate": d1, "dias": dias}
 
 
 def midia(con, tipo: str | None = None, status: str | None = None) -> dict:
-    sql, p = "SELECT * FROM notas WHERE tipo IN ('filme', 'serie', 'livro')", []
+    sql, p = f"SELECT t.*, v.origem FROM midias t {_origem('midias')} WHERE t.apagado IS NULL", []
     if tipo:
-        sql += " AND tipo = ?"; p.append(tipo)
+        sql += " AND t.tipo = ?"; p.append(tipo)
     if status:
-        sql += " AND status = ?"; p.append(status)
+        sql += " AND t.status = ?"; p.append(status)
     itens = []
-    for r in con.execute(sql + " ORDER BY status, data DESC, titulo", p):
-        fm = json.loads(r["fm"])
+    for r in con.execute(sql + " ORDER BY t.status, COALESCE(t.fim, t.inicio) DESC, t.titulo", p):
+        campos = {**json.loads(r["extra"] or "{}"), **{k: r[k] for k in r.keys()}}
+        campos["nota"] = _inteiro(campos["nota"])
         itens.append({k: v for k, v in {
-            "titulo": r["titulo"], "tipo": r["tipo"], "status": r["status"], "nota_arquivo": r["caminho"],
-            **{c: fm.get(c) for c in ("titulo_original", "ano", "genero", "inicio", "fim", "nota", "nota_critica",
-                                      "plataforma", "autor", "diretor", "temporada", "episodio",
-                                      "total_episodios", "progresso")},
+            "titulo": r["titulo"], "tipo": r["tipo"], "status": r["status"], "nota_arquivo": r["origem"],
+            **{c: campos.get(c) for c in ("titulo_original", "ano", "genero", "inicio", "fim", "nota", "nota_critica",
+                                          "plataforma", "autor", "diretor", "temporada", "episodio",
+                                          "total_episodios", "progresso")},
         }.items() if v not in (None, "", [])})
     return {"total": len(itens), "itens": itens}
 
 
 def projetos(con, status: str | None = None) -> dict:
-    sql, p = "SELECT * FROM notas WHERE tipo = 'projeto'", []
+    # O texto (em aberto, histórico) continua no corpo da nota; os campos vêm de `projetos`.
+    sql, p = (f"SELECT t.*, v.origem, n.corpo FROM projetos t {_origem('projetos')} "
+              f"LEFT JOIN notas n ON n.caminho = v.origem WHERE t.apagado IS NULL"), []
     if status:
-        sql += " AND status = ?"; p.append(status)
+        sql += " AND t.status = ?"; p.append(status)
     itens = []
-    for r in con.execute(sql + " ORDER BY CASE status WHEN 'ativo' THEN 0 WHEN 'ideia' THEN 1 ELSE 2 END, titulo", p):
-        fm = json.loads(r["fm"])
-        itens.append({"titulo": r["titulo"], "status": r["status"], "prioridade": fm.get("prioridade"),
-                      "inicio": fm.get("inicio"), "prazo": fm.get("prazo"), "repo": fm.get("repo"),
-                      "nota": r["caminho"], "em_aberto": _secao(r["corpo"], "❓ Em aberto"),
-                      "ultimo_registro": (_secao(r["corpo"], "📅 Histórico") or [None])[-1]})
+    for r in con.execute(sql + " ORDER BY CASE t.status WHEN 'ativo' THEN 0 WHEN 'ideia' THEN 1 ELSE 2 END, t.titulo", p):
+        corpo = r["corpo"] or ""
+        itens.append({"titulo": r["titulo"], "status": r["status"], "prioridade": r["prioridade"],
+                      "inicio": r["inicio"], "prazo": r["prazo"], "repo": r["repo"],
+                      "nota": r["origem"], "em_aberto": _secao(corpo, "❓ Em aberto"),
+                      "ultimo_registro": (_secao(corpo, "📅 Histórico") or [None])[-1]})
     return {"total": len(itens), "itens": itens}
 
 
@@ -258,9 +318,7 @@ def _min(h: str) -> int:
 
 def metricas(con, nome: str, de: str | None = None, ate: str | None = None, agrupar: str = "semana") -> dict:
     d0, d1 = periodo(de, ate, dias_padrao=30)
-    dias = [(r["data"], json.loads(r["fm"])) for r in
-            con.execute("SELECT data, fm FROM notas WHERE tipo = 'diario' AND data BETWEEN ? AND ? ORDER BY data",
-                        (d0, d1))]
+    dias = [(d, m) for d, _, m in dias_registrados(con, d0, d1)]
     grupos: dict[str, dict] = defaultdict(lambda: defaultdict(float))
     detalhes = []
     if nome == "exercicio":
@@ -330,8 +388,9 @@ def metricas_nao_registradas(con, de: str | None = None, ate: str | None = None)
     """Rede de segurança: acontecimentos que parecem métrica mas não estão no frontmatter."""
     d0, d1 = periodo(de, ate, dias_padrao=14)
     faltando = []
-    for r in con.execute("SELECT id, data, fm FROM notas WHERE tipo = 'diario' AND data BETWEEN ? AND ?", (d0, d1)):
-        fm = json.loads(r["fm"])
+    metricas_de = {d: m for d, _, m in dias_registrados(con, d0, d1)}
+    for r in con.execute("SELECT id, data FROM notas WHERE tipo = 'diario' AND data BETWEEN ? AND ?", (d0, d1)):
+        fm = metricas_de.get(r["data"], {})
         horas = {nome: {str(x.get("hora")) for x in fm.get(nome) or [] if isinstance(x, dict)}
                  for nome in ("exercicio", "gastos")}
         for e in con.execute("SELECT hora, texto FROM eventos WHERE nota_id = ?", (r["id"],)):
@@ -355,10 +414,9 @@ def linha_do_tempo(con, de: str | None = None, ate: str | None = None) -> dict:
     itens = []
     for e in con.execute("SELECT data, hora, texto FROM eventos WHERE data BETWEEN ? AND ?", (d0, d1)):
         itens.append({"data": e["data"], "hora": e["hora"], "origem": "diario", "texto": e["texto"]})
-    for r in con.execute("SELECT titulo, tipo, fm FROM notas WHERE tipo IN ('filme','serie','livro')"):
-        fm = json.loads(r["fm"])
+    for r in con.execute("SELECT titulo, tipo, inicio, fim FROM midias WHERE apagado IS NULL ORDER BY rowid"):
         for campo, verbo in (("inicio", "Comecei"), ("fim", "Terminei")):
-            d = str(fm.get(campo) or "")
+            d = str(r[campo] or "")
             if d0 <= d <= d1:
                 itens.append({"data": d, "hora": None, "origem": r["tipo"], "texto": f"{verbo} {r['tipo']}: {r['titulo']}"})
     for g in con.execute("SELECT titulo, inicio FROM g_eventos WHERE substr(inicio,1,10) BETWEEN ? AND ?", (d0, d1)):

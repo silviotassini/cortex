@@ -94,7 +94,69 @@ def _m001_base(con) -> None:
         con.execute("ALTER TABLE g_tarefas ADD COLUMN lista_id TEXT")
 
 
-MIGRACOES = [_m001_base]
+ENTIDADES = """
+-- Modelo canônico (F2). Hoje é preenchido pelo conector do vault. A partir da F3 o banco
+-- passa a ser o dono destes dados. Convenções: id = UUIDv7 (texto), datas ISO, `apagado`
+-- é a lápide (o registro some das consultas, mas a sincronização sabe que existiu).
+-- Sem ponto e vírgula nos comentários: _comandos separa os comandos por ele.
+CREATE TABLE dias (
+    id TEXT PRIMARY KEY, data TEXT NOT NULL,
+    dormiu TEXT, acordou TEXT, sono_qualidade INTEGER, humor INTEGER,
+    criado TEXT NOT NULL, atualizado TEXT NOT NULL, apagado TEXT) STRICT;
+CREATE INDEX dias_data ON dias(data) WHERE apagado IS NULL;    -- sem UNIQUE: renomear a nota cria antes de apagar
+
+CREATE TABLE exercicios (
+    id TEXT PRIMARY KEY, data TEXT NOT NULL, hora TEXT, tipo TEXT,
+    distancia_km REAL, duracao_min REAL, obs TEXT,
+    criado TEXT NOT NULL, atualizado TEXT NOT NULL, apagado TEXT) STRICT;
+CREATE INDEX exercicios_data ON exercicios(data) WHERE apagado IS NULL;
+
+CREATE TABLE gastos (
+    id TEXT PRIMARY KEY, data TEXT NOT NULL, hora TEXT, valor REAL, descricao TEXT, categoria TEXT,
+    criado TEXT NOT NULL, atualizado TEXT NOT NULL, apagado TEXT) STRICT;
+CREATE INDEX gastos_data ON gastos(data) WHERE apagado IS NULL;
+
+CREATE TABLE midias (                       -- filmes, séries e livros
+    id TEXT PRIMARY KEY, tipo TEXT NOT NULL, titulo TEXT NOT NULL, titulo_original TEXT,
+    ano INTEGER, status TEXT, inicio TEXT, fim TEXT, nota REAL, nota_critica TEXT, plataforma TEXT,
+    extra TEXT,                             -- JSON: autor, diretor, genero, temporada, progresso…
+    criado TEXT NOT NULL, atualizado TEXT NOT NULL, apagado TEXT) STRICT;
+CREATE INDEX midias_tipo ON midias(tipo, status) WHERE apagado IS NULL;
+
+CREATE TABLE consumos (                     -- o que li/vi num dia (leitura, filmes, séries do diário)
+    id TEXT PRIMARY KEY, data TEXT NOT NULL, tipo TEXT NOT NULL,      -- livro | filme | serie
+    titulo TEXT NOT NULL,                   -- como foi escrito no registro
+    midia_id TEXT REFERENCES midias(id),    -- obra reconhecida (NULL se não houver nota)
+    progresso TEXT, episodios INTEGER, ate TEXT,
+    criado TEXT NOT NULL, atualizado TEXT NOT NULL, apagado TEXT) STRICT;
+CREATE INDEX consumos_data ON consumos(data) WHERE apagado IS NULL;
+
+CREATE TABLE projetos (
+    id TEXT PRIMARY KEY, titulo TEXT NOT NULL, status TEXT, prioridade TEXT, inicio TEXT, prazo TEXT,
+    repo TEXT, extra TEXT,
+    criado TEXT NOT NULL, atualizado TEXT NOT NULL, apagado TEXT) STRICT;
+
+-- Proveniência: de onde veio cada registro e como ele estava no último sync.
+CREATE TABLE vinculos (
+    fonte TEXT NOT NULL,                    -- vault | google | …
+    id_externo TEXT NOT NULL,               -- ex.: '01-Diario/2026-11-30.md#gastos[2]'
+    origem TEXT NOT NULL,                   -- unidade de sync na fonte (arquivo do vault)
+    entidade TEXT NOT NULL,                 -- nome da tabela
+    entidade_id TEXT NOT NULL,
+    hash_base TEXT,                         -- hash do registro no último sync (base das 3 vias, F3)
+    sincronizado TEXT,
+    PRIMARY KEY (fonte, id_externo)) STRICT;
+CREATE INDEX vinculos_origem ON vinculos(fonte, origem);
+CREATE INDEX vinculos_entidade ON vinculos(entidade, entidade_id);
+"""
+
+
+def _m002_entidades(con) -> None:
+    for comando in _comandos(ENTIDADES):
+        con.execute(comando)
+
+
+MIGRACOES = [_m001_base, _m002_entidades]
 
 
 class BancoMaisNovo(RuntimeError):
