@@ -10,14 +10,15 @@ from mcp.server.mcpserver import MCPServer
 
 from . import consultas as c
 from . import db
+from .config import FUSO_NOME
 
-INSTRUCOES = """Segundo cérebro do Silvio: vault Obsidian (diário, filmes, séries, livros, projetos, estudos)
+INSTRUCOES = f"""Segundo cérebro do Silvio: vault Obsidian (diário, filmes, séries, livros, projetos, estudos)
 + Google Calendar e Google Tasks, indexados num SQLite local.
 - Use `buscar` para perguntas abertas ("o que eu achei de…", "quando foi que…"); ele combina busca
   por texto e semântica. Depois use `ler_nota` para ler a nota inteira antes de afirmar detalhes.
 - Use as ferramentas estruturadas para dados exatos: `diario`, `metricas`, `midia`, `projetos`,
   `agenda`, `tarefas`, `linha_do_tempo`.
-- Datas: YYYY-MM-DD, 'hoje', 'ontem', 'amanha' ou YYYY-MM (mês inteiro). Fuso America/Sao_Paulo.
+- Datas: YYYY-MM-DD, 'hoje', 'ontem', 'amanha' ou YYYY-MM (mês inteiro). Fuso {FUSO_NOME}.
 - Tudo aqui é leitura. Cite a nota (campo `nota`) de onde veio cada informação."""
 
 mcp = MCPServer("cortex", instructions=INSTRUCOES)

@@ -7,13 +7,12 @@ import json
 import re
 import time
 from collections import defaultdict
-from zoneinfo import ZoneInfo
 
 from . import db
 from .embed import EmbedIndisponivel, embed
+from .config import TZ
 from .vault import VAULT, normalizar
 
-TZ = ZoneInfo("America/Sao_Paulo")
 STOPWORDS = set("""a o os as um uma uns umas de do da dos das em no na nos nas por pelo pela para pra com sem
 e ou que se eu me meu minha meus minhas ele ela eles elas isso esse essa este esta foi era ser ter tem
 ao aos à às qual quais quando onde como mais menos muito já não sim sobre entre até lá aqui""".split())

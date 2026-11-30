@@ -6,6 +6,8 @@
   cortex mcp                                                   # servidor MCP (stdio)
   cortex web [--porta 8765]                                    # web app em http://127.0.0.1:8765
   cortex validar                                               # = python -m cortex.schema
+  cortex backup [--manter 14]                                  # cópia do banco em <dados>/backups
+  cortex config                                                # configuração em uso e de onde veio
 """
 
 from __future__ import annotations
@@ -34,6 +36,9 @@ def main(argv=None) -> int:
     w.add_argument("--host", default="127.0.0.1")
     w.add_argument("--porta", type=int, default=8765)
     sub.add_parser("validar")
+    bk = sub.add_parser("backup")
+    bk.add_argument("--manter", type=int, help="quantas cópias manter (padrão: backup.manter do toml, 14)")
+    sub.add_parser("config")
     args = p.parse_args(argv)
 
     if args.cmd == "mcp":
@@ -48,8 +53,27 @@ def main(argv=None) -> int:
         from .schema import main as validar
         return validar()
 
+    if args.cmd == "config":
+        from . import config as c
+        print(json.dumps({
+            "arquivo_toml": f"{c.CONFIG_FILE} ({'existe' if c.CONFIG_FILE.is_file() else 'não existe'})",
+            "arquivo_env": f"{c.ENV_FILE} ({'existe' if c.ENV_FILE.is_file() else 'não existe'})",
+            "fuso": c.FUSO_NOME, "banco": str(c.DB_PATH), "vault": str(c.VAULT),
+            "pastas_vault": {"diario": c.PASTA_DIARIO, "entretenimento": c.PASTA_ENTRETENIMENTO,
+                             "projetos": c.PASTA_PROJETOS, "templates": c.PASTA_TEMPLATES},
+            "google_token": str(c.GOOGLE_TOKEN), "google_dias": [c.GOOGLE_DIAS_ANTES, c.GOOGLE_DIAS_DEPOIS],
+            "backup": {"pasta": str(c.BACKUP_PASTA), "manter": c.BACKUP_MANTER},
+            "embed": [c.EMBED_URL, c.EMBED_MODEL], "llm": [c.LLM_URL, c.LLM_MODEL],
+        }, ensure_ascii=False, indent=2))
+        return 0
+
     from . import db
     con = db.conectar()
+    if args.cmd == "backup":
+        from .config import BACKUP_MANTER, BACKUP_PASTA
+        manter = BACKUP_MANTER if args.manter is None else args.manter
+        print(json.dumps(db.backup(con, BACKUP_PASTA, manter), ensure_ascii=False))
+        return 0
     if args.cmd == "atualizar":
         from .indexar import indexar
         r = {"vault": indexar(con, vetores=not args.sem_vetores, forcar=args.forcar)}

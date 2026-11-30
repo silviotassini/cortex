@@ -14,6 +14,8 @@ uv run cortex buscar "levei minha mãe ao médico"
 uv run cortex buscar "parser UFDR" --tipo projeto --limite 10
 uv run cortex perguntar "o que achei dos filmes de ficção científica?"   # GLM responde com fontes [n]
 uv run cortex validar                   # = python -m cortex.schema
+uv run cortex backup                    # cópia do banco em ~/.local/share/cortex/backups (rotação)
+uv run cortex config                    # configuração em uso (toml, env, padrões)
 uv run cortex web                       # web app em 127.0.0.1:8765 (o systemd já faz isso)
 uv run cortex mcp                       # servidor MCP stdio (o Hermes inicia sozinho)
 ```

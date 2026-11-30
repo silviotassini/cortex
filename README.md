@@ -22,14 +22,17 @@ uv run cortex buscar "parser UFDR em Go"       # busca híbrida no terminal
 uv run cortex perguntar "quantos km corri em novembro?"  # resposta do GLM (DGX01) citando as notas
 uv run cortex mcp                              # servidor MCP (stdio) — registrado no Hermes
 uv run cortex web                              # web app em http://127.0.0.1:8765
-deploy/instalar.sh                             # systemd --user: timer de 10 min + web app sempre de pé
+uv run cortex backup                           # cópia do banco com rotação (timer diário)
+uv run cortex config                           # configuração em uso (~/.config/cortex/cortex.toml)
+deploy/instalar.sh                             # systemd --user: timer de 10 min, backup diário, web sempre de pé
 ```
 
 Banco: `~/.local/share/cortex/cerebro.db` (CORTEX_DB). Embeddings: Nemotron-3.5-Embed na DGX02
 (`https://10.39.107.246/v1`, via rota Tailscale do STPCIFS241), configurado em `~/.config/cortex/env`
 (fora do git: URL, modelo, CA e chave). Sem esse arquivo o padrão é o Ollama local `embeddinggemma`.
 Perguntas ao vault: GLM na DGX01 (`CORTEX_LLM_*` no mesmo arquivo); a busca escolhe os trechos e o GLM responde
-citando [n] — na Busca da web (botão "Perguntar ao GLM"), no MCP e no terminal. Google: token do auto-gct (CORTEX_GOOGLE_TOKEN), só leitura.
+citando [n] — na Busca da web (botão "Perguntar ao GLM"), no MCP e no terminal. Google: token OAuth em `google.token` do `~/.config/cortex/cortex.toml` (aqui, o do auto-gct); a cópia é leitura, a única escrita é concluir/reabrir tarefa pela web.
+Configuração: `cortex.toml` (modelo em `deploy/cortex.toml.exemplo`); `uv run cortex config` mostra o que está em uso.
 
 ### No celular
 
@@ -53,7 +56,7 @@ uv run python -m cortex.diario exercicio natacao --km 0.75 --hora 17:00
 uv run python -m cortex.diario mostrar --data ontem
 ```
 
-`CORTEX_VAULT` troca o caminho do vault (útil para testar numa cópia).
+`CORTEX_VAULT` (ou `vault.caminho` no toml) troca o caminho do vault (útil para testar numa cópia).
 
 ## Schema
 

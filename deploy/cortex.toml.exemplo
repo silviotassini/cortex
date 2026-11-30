@@ -1,0 +1,25 @@
+# Configuração do cortex. Copie para ~/.config/cortex/cortex.toml (ou aponte CORTEX_CONFIG).
+# Tudo é opcional: o que faltar usa o padrão. Variáveis CORTEX_* no ambiente têm precedência.
+# Segredos (chaves de API) ficam em ~/.config/cortex/env, não aqui.
+
+fuso = "America/Sao_Paulo"
+# dados = "~/.local/share/cortex"         # pasta do banco e dos backups
+# banco = "~/.local/share/cortex/cerebro.db"
+
+[vault]
+caminho = "~/Documentos/obsidian"
+
+[vault.pastas]                            # nomes das pastas dentro do vault
+diario = "01-Diario"
+entretenimento = "06-Entretenimento"      # com subpastas filmes/, series/, livros/
+projetos = "04-Projetos"
+templates = "99-Templates"                # precisa ter log_diario.md; não entra no índice
+
+[google]
+token = "~/.config/cortex/google-token.json"   # OAuth com escopos calendar + tasks
+dias_antes = 30                           # janela da agenda copiada
+dias_depois = 60
+
+[backup]
+# pasta = "~/.local/share/cortex/backups"
+manter = 14                               # cópias mais recentes mantidas pelo `cortex backup`

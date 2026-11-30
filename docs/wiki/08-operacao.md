@@ -9,10 +9,11 @@ Instalados com `deploy/instalar.sh` (copia `deploy/systemd/*` para `~/.config/sy
 | `cortex-atualizar.timer` | dispara `cortex-atualizar.service` 2 min após o boot e a cada 10 min |
 | `cortex-atualizar.service` | `cortex atualizar` (vault incremental + vetores + Google) |
 | `cortex-web.service` | web app na porta 8765, reinicia se cair |
+| `cortex-backup.timer` | `cortex backup` todo dia às 03:30 (com até 10 min de atraso aleatório; roda depois se o PC estava desligado) |
 
 Desinstalar:
 ```bash
-systemctl --user disable --now cortex-atualizar.timer cortex-web.service
+systemctl --user disable --now cortex-atualizar.timer cortex-backup.timer cortex-web.service
 rm ~/.config/systemd/user/cortex-*
 ```
 
@@ -29,17 +30,23 @@ uv run cortex atualizar --forcar                   # se mudou o indexador/trecho
 
 ## Banco
 
-- `~/.local/share/cortex/cerebro.db` — é **descartável**: tudo vem do vault e do Google.
+- `~/.local/share/cortex/cerebro.db` — hoje ainda é **descartável**: tudo vem do vault e do Google.
+  Isso deixa de valer a partir da F3 do [plano do banco central](11-banco-central.md); por isso já existe backup.
 - Recriar do zero: apague o arquivo e rode `uv run cortex atualizar` (com o servidor de embeddings acessível; ~25 s).
 - Tabelas: `notas`, `trechos`, `trechos_fts` (FTS5), `trechos_vec` (sqlite-vec), `eventos`
   (linhas do diário), `g_eventos`, `g_tarefas`, `meta`.
+- **Migrações:** a versão do esquema fica em `PRAGMA user_version`; `db.MIGRACOES` é a lista de
+  funções, uma por versão, aplicadas em ordem ao abrir o banco (cada uma numa transação). Para mudar
+  o esquema, acrescente uma função no fim da lista; nunca edite uma já publicada. Se o código for
+  mais antigo que o banco (ex.: depois de um `git reset`), `conectar()` recusa com `BancoMaisNovo`:
+  restaure um backup.
 
 ## Dependências externas
 
 | Serviço | Checar |
 |---|---|
 | Nemotron Embed (DGX02) | `curl --cacert ~/dgx-spif/dgx-cluster-rootCA.pem -o /dev/null -w '%{http_code}\n' https://10.39.107.246/v1/models` (401 sem chave = acessível) |
-| Token Google (auto-gct) | se expirar sem renovar: rode o auto-gct para reautorizar |
+| Token Google (`google.token` no toml; hoje o do auto-gct) | se expirar sem renovar: rode o auto-gct para reautorizar |
 | Tailscale | `tailscale status` · `tailscale serve status` |
 
 Sem o servidor de embeddings a busca por texto continua funcionando (`aviso` na resposta); vetores são gerados depois.
@@ -68,10 +75,30 @@ CORTEX_LLM_KEY=<chave do GLM>          # a mesma do provedor dgx01 do Hermes
 ```
 O GLM atende uma sequência por vez: se o Hermes estiver respondendo, a pergunta espera na fila.
 
-Outras variáveis: `CORTEX_VAULT`, `CORTEX_DB`, `CORTEX_DADOS`, `CORTEX_GOOGLE_TOKEN`.
+## Configuração (`cortex.toml`)
+
+Segredos ficam no `env` acima; o resto em `~/.config/cortex/cortex.toml` (`CORTEX_CONFIG` troca o
+caminho). Modelo comentado: `deploy/cortex.toml.exemplo`. Precedência: variável de ambiente >
+toml > padrão. `uv run cortex config` mostra os valores em uso.
+
+| Chave no toml | Variável | Padrão |
+|---|---|---|
+| `fuso` | `CORTEX_FUSO` | `America/Sao_Paulo` |
+| `dados` | `CORTEX_DADOS` | `~/.local/share/cortex` |
+| `banco` | `CORTEX_DB` | `<dados>/cerebro.db` |
+| `vault.caminho` | `CORTEX_VAULT` | `~/Documentos/obsidian` |
+| `vault.pastas.{diario,entretenimento,projetos,templates}` | — | `01-Diario`, `06-Entretenimento`, `04-Projetos`, `99-Templates` |
+| `google.token` | `CORTEX_GOOGLE_TOKEN` | `~/.config/cortex/google-token.json` (nesta máquina o toml aponta para o do auto-gct) |
+| `google.dias_antes` / `dias_depois` | — | 30 / 60 |
+| `backup.pasta` | `CORTEX_BACKUP` | `<dados>/backups` |
+| `backup.manter` | — | 14 |
 
 ## Backup
 
+- **Banco:** `uv run cortex backup` grava `<dados>/backups/cerebro-AAAAMMDD-HHMMSS.db` com
+  `VACUUM INTO` (cópia consistente mesmo com a web e o timer abertos) e apaga as mais antigas além
+  de `backup.manter`. Roda sozinho pelo `cortex-backup.timer`. Restaurar: pare os serviços, copie o
+  arquivo por cima de `cerebro.db` e apague `cerebro.db-wal`/`-shm`.
 - **Vault:** git em `~/Documentos/obsidian`. Faça commit de vez em quando (o Hermes não comita).
   O `.gitignore` protege o token do plugin google-calendar — nunca o versione.
 - **cortex:** git em `~/Documentos/workspace/git/cortex`.

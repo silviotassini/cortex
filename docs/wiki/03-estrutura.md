@@ -56,7 +56,10 @@ Excalidraw/          ignorado pelo índice
 | Caminho | O que é |
 |---|---|
 | `~/.local/share/cortex/cerebro.db` | Índice SQLite (pasta 700, arquivo 600). Pode ser apagado e recriado com `cortex atualizar --forcar`. |
-| `~/Documentos/workspace/git/auto-gct/token.json` | Token OAuth do Google (do projeto auto-gct). O cortex renova e regrava quando expira. |
+| `~/.local/share/cortex/backups/` | Cópias do banco feitas pelo `cortex backup` (as 14 mais recentes). |
+| `~/.config/cortex/cortex.toml` | Configuração (fuso, vault e pastas, token do Google, backup). Modelo em `deploy/cortex.toml.exemplo`. |
+| `~/.config/cortex/env` | Segredos e endpoints de embeddings/LLM (permissão 600). |
+| `~/Documentos/workspace/git/auto-gct/token.json` | Token OAuth do Google (do projeto auto-gct), apontado por `google.token`. O cortex renova e regrava quando expira. |
 | `~/.config/systemd/user/cortex-*` | Unidades systemd instaladas por `deploy/instalar.sh`. |
 | `~/.hermes/config.yaml` | Bloco `mcp_servers.cortex` (ver [06-hermes](06-hermes.md)). |
 | `~/.hermes/SOUL.md` | Regra das métricas do diário. |

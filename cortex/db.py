@@ -6,7 +6,7 @@ import sqlite3
 
 import sqlite_vec
 
-from .config import DB_PATH
+from .config import BACKUP_PASTA, DB_PATH
 
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -71,15 +71,58 @@ def conectar(path=DB_PATH) -> sqlite3.Connection:
     con.enable_load_extension(False)
     con.execute("PRAGMA foreign_keys = ON")
     con.execute("PRAGMA journal_mode = WAL")
-    con.executescript(ESQUEMA)
-    _migrar(con)
+    migrar(con)
     return con
 
 
-def _migrar(con) -> None:
+# ── Migrações ──────────────────────────────────────────────────────────────
+# Cada função leva o banco da versão i para i+1 (PRAGMA user_version). Regras:
+#   - nunca editar uma migração já publicada: criar outra no fim da lista;
+#   - usar só con.execute (executescript faz COMMIT e quebraria a transação).
+# Bancos criados antes deste esquema estão na versão 0 com as tabelas já prontas,
+# por isso a 1ª migração é idempotente.
+
+def _comandos(sql: str) -> list[str]:
+    return [c.strip() for c in sql.split(";") if c.strip()]
+
+
+def _m001_base(con) -> None:
+    for comando in _comandos(ESQUEMA):
+        con.execute(comando)
     cols = {r[1] for r in con.execute("PRAGMA table_info(g_tarefas)")}
-    if "lista_id" not in cols:  # v2: necessário para concluir tarefas pela web
+    if "lista_id" not in cols:  # v2 da web: necessário para concluir tarefas
         con.execute("ALTER TABLE g_tarefas ADD COLUMN lista_id TEXT")
+
+
+MIGRACOES = [_m001_base]
+
+
+class BancoMaisNovo(RuntimeError):
+    """O banco foi migrado por uma versão mais nova do cortex (ex.: depois de voltar o código)."""
+
+
+def versao(con) -> int:
+    return con.execute("PRAGMA user_version").fetchone()[0]
+
+
+def migrar(con) -> int:
+    """Aplica as migrações pendentes, uma transação por migração. Devolve a versão final."""
+    if versao(con) > len(MIGRACOES):
+        raise BancoMaisNovo(
+            f"banco na versão {versao(con)}, este código conhece até {len(MIGRACOES)}: "
+            f"atualize o cortex ou restaure um backup ({BACKUP_PASTA})")
+    while versao(con) < len(MIGRACOES):
+        con.execute("BEGIN IMMEDIATE")  # trava contra outro processo migrando ao mesmo tempo
+        try:
+            v = versao(con)  # relê: outro processo pode ter migrado enquanto esperávamos
+            if v < len(MIGRACOES):
+                MIGRACOES[v](con)
+                con.execute(f"PRAGMA user_version = {v + 1}")
+            con.execute("COMMIT")
+        except BaseException:
+            con.execute("ROLLBACK")
+            raise
+    return versao(con)
 
 
 def meta_get(con, chave, padrao=None):
@@ -105,3 +148,22 @@ def garantir_tabela_vetores(con, dim: int) -> None:
 
 def tem_vetores(con) -> bool:
     return con.execute("SELECT 1 FROM sqlite_master WHERE name = 'trechos_vec'").fetchone() is not None
+
+
+def backup(con, pasta, manter: int) -> dict:
+    """Cópia consistente do banco (VACUUM INTO, funciona com a web e o timer abertos) e rotação."""
+    import datetime as dt
+    from pathlib import Path
+
+    pasta = Path(pasta)
+    pasta.mkdir(parents=True, exist_ok=True)
+    pasta.chmod(0o700)
+    destino = pasta / f"cerebro-{dt.datetime.now():%Y%m%d-%H%M%S}.db"
+    con.execute("VACUUM INTO ?", (str(destino),))
+    destino.chmod(0o600)
+    copias = sorted(pasta.glob("cerebro-*.db"))
+    apagadas = [c for c in copias[:-manter]] if manter > 0 else []
+    for c in apagadas:
+        c.unlink()
+    return {"arquivo": str(destino), "bytes": destino.stat().st_size,
+            "mantidas": len(copias) - len(apagadas), "apagadas": [c.name for c in apagadas]}

@@ -152,7 +152,7 @@ token do auto-gct.
 
 Cada fase deixa o sistema funcionando e pode virar um commit independente.
 
-**F0 · Preparação** (sem mudança de comportamento)
+**F0 · Preparação** (sem mudança de comportamento) — ✅ feita em 30/11/2026
 - Migrações numeradas com `PRAGMA user_version` no lugar de `db._migrar`.
 - `cortex.toml` + remover valores fixos: `VAULT` padrão em `/home/silvio/...` (`vault.py`), fuso
   fixo em `google_sync.py`/`diario.py`, caminho do token do auto-gct (`config.py`).

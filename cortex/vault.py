@@ -3,17 +3,17 @@
 from __future__ import annotations
 
 import io
-import os
 import unicodedata
 from pathlib import Path
 
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap
 
-VAULT = Path(os.environ.get("CORTEX_VAULT", "/home/silvio/Documentos/obsidian"))
-DIARIO = VAULT / "01-Diario"
-ENTRETENIMENTO = VAULT / "06-Entretenimento"
-PROJETOS = VAULT / "04-Projetos"
+from .config import PASTA_DIARIO, PASTA_ENTRETENIMENTO, PASTA_PROJETOS, VAULT
+
+DIARIO = VAULT / PASTA_DIARIO
+ENTRETENIMENTO = VAULT / PASTA_ENTRETENIMENTO
+PROJETOS = VAULT / PASTA_PROJETOS
 PASTAS_MIDIA = {"filme": "filmes", "serie": "series", "livro": "livros"}
 
 

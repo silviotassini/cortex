@@ -22,17 +22,16 @@ import datetime as dt
 import json
 import re
 import sys
-from zoneinfo import ZoneInfo
 
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString as Q
 
 from .schema import CATEGORIAS_GASTO, HORA, TIPOS_EXERCICIO
+from .config import PASTA_ENTRETENIMENTO, PASTA_TEMPLATES, TZ
 from .vault import DIARIO, VAULT, ler, gravar, resolver_midia
 
-TZ = ZoneInfo("America/Sao_Paulo")
 ORDEM = ["tipo", "data", "sono", "humor", "exercicio", "gastos", "leitura", "filmes", "series"]
-TEMPLATE = VAULT / "99-Templates" / "log_diario.md"
+TEMPLATE = VAULT / PASTA_TEMPLATES / "log_diario.md"
 
 
 class Erro(Exception):
@@ -196,7 +195,7 @@ def executar(a) -> dict:
             st = "concluido" if a.terminei else "em_andamento"
             r["midia"] = atualizar_midia(nota, data, status=st, progresso=a.progresso)
         else:
-            r["aviso"] = f"livro sem nota em 06-Entretenimento/livros: {a.livro}"
+            r["aviso"] = f"livro sem nota em {PASTA_ENTRETENIMENTO}/livros: {a.livro}"
 
     elif a.cmd == "filme":
         nota = resolver_midia(a.titulo, "filme")
@@ -211,7 +210,7 @@ def executar(a) -> dict:
             st = "em_andamento" if a.comecei else "concluido"
             r["midia"] = atualizar_midia(nota, data, status=st)
         else:
-            r["aviso"] = f"filme sem nota em 06-Entretenimento/filmes: {a.titulo}"
+            r["aviso"] = f"filme sem nota em {PASTA_ENTRETENIMENTO}/filmes: {a.titulo}"
 
     elif a.cmd == "serie":
         nota = resolver_midia(a.titulo, "serie")
@@ -234,7 +233,7 @@ def executar(a) -> dict:
             st = "concluido" if a.terminei else "em_andamento"
             r["midia"] = atualizar_midia(nota, data, status=st, **mud)
         else:
-            r["aviso"] = f"série sem nota em 06-Entretenimento/series: {a.titulo}"
+            r["aviso"] = f"série sem nota em {PASTA_ENTRETENIMENTO}/series: {a.titulo}"
 
     elif a.cmd == "remover":
         alvo = fm.get(a.chave)

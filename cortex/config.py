@@ -1,9 +1,19 @@
-"""Configuração do cortex (variáveis de ambiente com padrões para esta máquina)."""
+"""Configuração do cortex.
+
+Ordem de precedência (a primeira que tiver o valor vence):
+  1. variáveis de ambiente CORTEX_* (inclusive as lidas de ~/.config/cortex/env, para segredos);
+  2. ~/.config/cortex/cortex.toml (CORTEX_CONFIG), para o resto;
+  3. os padrões abaixo, genéricos (não dependem de uma máquina específica).
+
+Exemplo comentado em deploy/cortex.toml.exemplo.
+"""
 
 from __future__ import annotations
 
 import os
+import tomllib
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 
 def _carregar_env(arquivo: Path) -> None:
@@ -21,10 +31,38 @@ def _carregar_env(arquivo: Path) -> None:
 ENV_FILE = Path(os.environ.get("CORTEX_ENV_FILE", Path.home() / ".config/cortex/env"))
 _carregar_env(ENV_FILE)
 
-from .vault import VAULT  # noqa: E402,F401  (CORTEX_VAULT)
+CONFIG_FILE = Path(os.environ.get("CORTEX_CONFIG", Path.home() / ".config/cortex/cortex.toml")).expanduser()
+TOML: dict = tomllib.loads(CONFIG_FILE.read_text(encoding="utf-8")) if CONFIG_FILE.is_file() else {}
 
-DADOS = Path(os.environ.get("CORTEX_DADOS", Path.home() / ".local/share/cortex"))
-DB_PATH = Path(os.environ.get("CORTEX_DB", DADOS / "cerebro.db"))
+
+def _valor(env: str | None, chave: str, padrao):
+    """Ambiente > cortex.toml (chave pontilhada, ex. 'vault.caminho') > padrão."""
+    if env and os.environ.get(env):
+        return os.environ[env]
+    no = TOML
+    for parte in chave.split("."):
+        if not isinstance(no, dict) or parte not in no:
+            return padrao
+        no = no[parte]
+    return no
+
+
+def _caminho(env: str | None, chave: str, padrao) -> Path:
+    return Path(str(_valor(env, chave, padrao))).expanduser()
+
+
+FUSO_NOME = str(_valor("CORTEX_FUSO", "fuso", "America/Sao_Paulo"))
+TZ = ZoneInfo(FUSO_NOME)
+
+DADOS = _caminho("CORTEX_DADOS", "dados", Path.home() / ".local/share/cortex")
+DB_PATH = _caminho("CORTEX_DB", "banco", DADOS / "cerebro.db")
+
+# Vault Obsidian (opcional no futuro; hoje é a fonte das notas). Os nomes das pastas vêm do toml.
+VAULT = _caminho("CORTEX_VAULT", "vault.caminho", Path.home() / "Documentos/obsidian")
+PASTA_DIARIO = str(_valor(None, "vault.pastas.diario", "01-Diario"))
+PASTA_ENTRETENIMENTO = str(_valor(None, "vault.pastas.entretenimento", "06-Entretenimento"))
+PASTA_PROJETOS = str(_valor(None, "vault.pastas.projetos", "04-Projetos"))
+PASTA_TEMPLATES = str(_valor(None, "vault.pastas.templates", "99-Templates"))
 
 # Embeddings: qualquer endpoint compatível com OpenAI (/v1/embeddings).
 # Padrão: Ollama local. Para usar outro servidor, defina CORTEX_EMBED_URL,
@@ -44,12 +82,15 @@ LLM_KEY_ENV = os.environ.get("CORTEX_LLM_KEY_ENV", "")
 LLM_CA = os.path.expanduser(os.environ.get("CORTEX_LLM_CA", ""))
 LLM_MAX_TOKENS = int(os.environ.get("CORTEX_LLM_MAX_TOKENS", "4096"))
 
-# Google: reaproveita o token OAuth do auto-gct (escopos calendar + tasks).
-GOOGLE_TOKEN = Path(os.environ.get(
-    "CORTEX_GOOGLE_TOKEN", Path.home() / "Documentos/workspace/git/auto-gct/token.json"))
-GOOGLE_DIAS_ANTES = 30
-GOOGLE_DIAS_DEPOIS = 60
+# Google: token OAuth com escopos calendar + tasks (renovado e regravado no mesmo arquivo).
+GOOGLE_TOKEN = _caminho("CORTEX_GOOGLE_TOKEN", "google.token", Path.home() / ".config/cortex/google-token.json")
+GOOGLE_DIAS_ANTES = int(_valor(None, "google.dias_antes", 30))
+GOOGLE_DIAS_DEPOIS = int(_valor(None, "google.dias_depois", 60))
+
+# Backup do banco (cortex backup): cópias com VACUUM INTO, mantendo as N mais recentes.
+BACKUP_PASTA = _caminho("CORTEX_BACKUP", "backup.pasta", DADOS / "backups")
+BACKUP_MANTER = int(_valor(None, "backup.manter", 14))
 
 # Pastas/arquivos do vault que não entram no índice.
-IGNORAR_PASTAS = {".obsidian", ".trash", ".git", ".stfolder", ".stversions", "99-Templates", "Excalidraw"}
+IGNORAR_PASTAS = {".obsidian", ".trash", ".git", ".stfolder", ".stversions", PASTA_TEMPLATES, "Excalidraw"}
 IGNORAR_SUFIXOS = (".excalidraw.md",)

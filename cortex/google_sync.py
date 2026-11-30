@@ -1,7 +1,7 @@
 """Copia Google Calendar e Google Tasks para o SQLite (e conclui/reabre tarefas pela web).
 
-Usa o token OAuth do auto-gct; quando o access token expira, renova e grava de volta
-no mesmo arquivo (como o próprio auto-gct faz).
+Usa o token OAuth em GOOGLE_TOKEN (cortex.toml: google.token); quando o access token expira,
+renova e grava de volta no mesmo arquivo.
 """
 
 from __future__ import annotations
@@ -9,16 +9,14 @@ from __future__ import annotations
 import datetime as dt
 import json
 import time
-from zoneinfo import ZoneInfo
 
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 
 from . import db
-from .config import GOOGLE_DIAS_ANTES, GOOGLE_DIAS_DEPOIS, GOOGLE_TOKEN
+from .config import GOOGLE_DIAS_ANTES, GOOGLE_DIAS_DEPOIS, GOOGLE_TOKEN, TZ
 
-TZ = ZoneInfo("America/Sao_Paulo")
 ESCOPOS = ["https://www.googleapis.com/auth/calendar", "https://www.googleapis.com/auth/tasks"]
 
 
@@ -29,7 +27,7 @@ def credenciais() -> Credentials:
             creds.refresh(Request())
             GOOGLE_TOKEN.write_text(creds.to_json())
         else:
-            raise RuntimeError(f"token do Google inválido em {GOOGLE_TOKEN}: rode o auto-gct para reautorizar")
+            raise RuntimeError(f"token do Google inválido em {GOOGLE_TOKEN}: gere um novo token (escopos calendar + tasks) para reautorizar")
     return creds
 
 
