@@ -87,6 +87,18 @@ GOOGLE_TOKEN = _caminho("CORTEX_GOOGLE_TOKEN", "google.token", Path.home() / ".c
 GOOGLE_DIAS_ANTES = int(_valor(None, "google.dias_antes", 30))
 GOOGLE_DIAS_DEPOIS = int(_valor(None, "google.dias_depois", 60))
 
+
+
+def conector_ativo(nome: str) -> bool | None:
+    """`<nome>.ativo` no toml: True, False ou None (= "auto", o padrão)."""
+    v = _valor(None, f"{nome}.ativo", "auto")
+    if isinstance(v, bool):
+        return v
+    if str(v).lower() == "auto":
+        return None
+    raise ValueError(f"{nome}.ativo no {CONFIG_FILE} deve ser true, false ou \"auto\" (está {v!r})")
+
+
 # Backup do banco (cortex backup): cópias com VACUUM INTO, mantendo as N mais recentes.
 BACKUP_PASTA = _caminho("CORTEX_BACKUP", "backup.pasta", DADOS / "backups")
 BACKUP_MANTER = int(_valor(None, "backup.manter", 14))

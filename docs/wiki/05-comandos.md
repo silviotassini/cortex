@@ -8,6 +8,8 @@ de qualquer lugar).
 ```bash
 uv run cortex atualizar                 # reindexa o que mudou + vetores + copia o Google
 uv run cortex atualizar --sem-google    # só o vault
+uv run cortex atualizar --so google     # só um conector (pode repetir --so)
+uv run cortex conectores                # quais conectores rodam e por quê
 uv run cortex atualizar --sem-vetores   # rápido, sem embeddings (busca por texto continua)
 uv run cortex atualizar --forcar        # reprocessa todas as notas (após mudar o indexador)
 uv run cortex buscar "levei minha mãe ao médico"

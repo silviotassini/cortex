@@ -355,7 +355,7 @@ def pendencias(request: Request):
 
 @app.post("/acao/tarefa/{tarefa_id}", response_class=HTMLResponse)
 def acao_tarefa(request: Request, tarefa_id: str, feita: str = Form("1"), contexto: str = Form("")):
-    from ..google_sync import marcar_tarefa
+    from ..conectores.google import marcar_tarefa
     cn = con()
     try:
         marcar_tarefa(cn, tarefa_id, feita == "1")

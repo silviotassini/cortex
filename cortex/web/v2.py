@@ -13,8 +13,6 @@ from collections import defaultdict
 
 from .. import consultas as c
 from .. import diario as d
-from ..indexar import indexar_vault
-from .. import db
 
 NOMES_EXERCICIO = {"natacao": "Natação", "corrida": "Corrida", "musculacao": "Musculação", "pilates": "Pilates",
                    "bicicleta": "Bicicleta", "caminhada": "Caminhada", "outro": "Outro"}
@@ -372,7 +370,5 @@ def acao_midia(cn, caminho: str, acao: str, valor: str = "") -> dict:
 
 
 def reindexar(cn) -> None:
-    import time
-    indexar_vault(cn)
-    db.meta_set(cn, "indexado_em", time.time())
-    cn.commit()
+    from ..conectores import atualizar
+    atualizar(cn, so=("vault",), vetores=False)

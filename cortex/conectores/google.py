@@ -1,4 +1,6 @@
-"""Copia Google Calendar e Google Tasks para o SQLite (e conclui/reabre tarefas pela web).
+"""Conector do Google: copia Agenda e Tarefas para o banco (e conclui/reabre tarefas pela web).
+
+O Google é o dono desses dados; o banco é um espelho.
 
 Usa o token OAuth em GOOGLE_TOKEN (cortex.toml: google.token); quando o access token expira,
 renova e grava de volta no mesmo arquivo.
@@ -7,17 +9,21 @@ renova e grava de volta no mesmo arquivo.
 from __future__ import annotations
 
 import datetime as dt
-import json
 import time
 
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 
-from . import db
-from .config import GOOGLE_DIAS_ANTES, GOOGLE_DIAS_DEPOIS, GOOGLE_TOKEN, TZ
+from .. import db
+from ..config import GOOGLE_DIAS_ANTES, GOOGLE_DIAS_DEPOIS, GOOGLE_TOKEN, TZ
 
+NOME = "google"
 ESCOPOS = ["https://www.googleapis.com/auth/calendar", "https://www.googleapis.com/auth/tasks"]
+
+
+def disponivel() -> str | None:
+    return None if GOOGLE_TOKEN.is_file() else f"sem token do Google em {GOOGLE_TOKEN}"
 
 
 def credenciais() -> Credentials:
@@ -99,8 +105,8 @@ def marcar_tarefa(con, tarefa_id: str, concluida: bool) -> dict:
     return {"id": tarefa_id, "titulo": r["titulo"], "status": t.get("status")}
 
 
-def sincronizar(con=None) -> dict:
-    con = con or db.conectar()
+def importar(con, forcar: bool = False) -> dict:
+    """Substitui o espelho de eventos e tarefas pelo estado atual do Google. Faz commit."""
     try:
         creds = credenciais()
         r = {"eventos": sync_agenda(con, creds), "tarefas": sync_tarefas(con, creds)}
@@ -110,7 +116,3 @@ def sincronizar(con=None) -> dict:
     except Exception as e:
         con.rollback()
         return {"erro": f"{type(e).__name__}: {e}"}
-
-
-if __name__ == "__main__":
-    print(json.dumps(sincronizar(), ensure_ascii=False))

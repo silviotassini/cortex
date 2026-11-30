@@ -37,7 +37,7 @@ interface limpa e leve** (web app).
    e métricas        │                            ▼
 ┌────────────────┐   │              ┌───────────────────────────┐     ┌──────────────┐
 │ Hermes         │───┘              │ cortex atualizar          │◄────│ Google       │
-│ (Telegram)     │                  │  indexar.py + google_sync │     │ Agenda/Tarefas│
+│ (Telegram)     │                  │  conectores + indexar.py  │     │ Agenda/Tarefas│
 │  obsidian_     │                  └─────────────┬─────────────┘     └──────────────┘
 │  diary_creator │                                ▼
 │  cortex.diario │          ┌───────────────────────────────────────────┐

@@ -158,7 +158,7 @@ Cada fase deixa o sistema funcionando e pode virar um commit independente.
   fixo em `google_sync.py`/`diario.py`, caminho do token do auto-gct (`config.py`).
 - `cortex backup` (`VACUUM INTO` com rotação) no timer do systemd.
 
-**F1 · Camada de conectores** (refatoração)
+**F1 · Camada de conectores** (refatoração) — ✅ feita em 30/11/2026
 - `google_sync.py` → `conectores/google.py`; parte de leitura do `indexar.py` → `conectores/vault.py`.
 - `cortex atualizar` passa a iterar os conectores habilitados.
 

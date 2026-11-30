@@ -6,7 +6,11 @@ fuso = "America/Sao_Paulo"
 # dados = "~/.local/share/cortex"         # pasta do banco e dos backups
 # banco = "~/.local/share/cortex/cerebro.db"
 
+# Conectores: cada um tem `ativo` = true (roda; indisponível é erro), false (nunca roda) ou
+# "auto" (padrão: roda se disponível). `cortex conectores` mostra o que vai rodar.
+
 [vault]
+# ativo = "auto"                          # disponível se a pasta existir
 caminho = "~/Documentos/obsidian"
 
 [vault.pastas]                            # nomes das pastas dentro do vault
@@ -16,6 +20,7 @@ projetos = "04-Projetos"
 templates = "99-Templates"                # precisa ter log_diario.md; não entra no índice
 
 [google]
+# ativo = "auto"                          # disponível se o token existir
 token = "~/.config/cortex/google-token.json"   # OAuth com escopos calendar + tasks
 dias_antes = 30                           # janela da agenda copiada
 dias_depois = 60

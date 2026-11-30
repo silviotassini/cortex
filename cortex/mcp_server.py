@@ -118,12 +118,8 @@ def perguntar(pergunta: str, tipo: str | None = None, de: str | None = None, ate
 @mcp.tool()
 def reindexar(google: bool = True) -> dict:
     """Força a atualização do índice (vault + vetores) e, se google=True, da cópia do Google."""
-    from .google_sync import sincronizar
-    from .indexar import indexar
-    r = {"vault": indexar(con())}
-    if google:
-        r["google"] = sincronizar(con())
-    return r
+    from . import conectores
+    return conectores.atualizar(con(), pular=() if google else ("google",))
 
 
 def main() -> None:

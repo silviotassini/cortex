@@ -12,8 +12,10 @@ cortex/
 │   ├── diario.py              grava métricas no frontmatter do diário (`python -m cortex.diario`)
 │   ├── db.py                  esquema SQLite, conexão, migrações leves
 │   ├── embed.py               cliente de embeddings (OpenAI-compatível; Nemotron na DGX02 via ~/.config/cortex/env)
-│   ├── indexar.py             indexação incremental, trechos, vetores
-│   ├── google_sync.py         cópia da Agenda/Tarefas; concluir/reabrir tarefa
+│   ├── indexar.py             camada de busca: trechos, FTS, vetores e eventos derivados de `notas`
+│   ├── conectores/            origens de dados (contrato em __init__.py)
+│   │   ├── vault.py           importa o vault (incremental, por hash)
+│   │   └── google.py          espelho da Agenda/Tarefas; concluir/reabrir tarefa
 │   ├── consultas.py           buscar, ler_nota, diario, metricas, agenda, tarefas, linha do tempo…
 │   ├── mcp_server.py          servidor MCP (11 ferramentas) para o Hermes
 │   └── web/

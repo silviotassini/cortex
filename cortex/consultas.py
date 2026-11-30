@@ -51,13 +51,11 @@ def periodo(de: str | None, ate: str | None, dias_padrao: int = 7, futuro: bool 
 
 
 def atualizar_se_preciso(con, max_idade: int = 60) -> None:
-    """Reindexa o vault (sem vetores — isso fica com o timer) se o índice estiver velho."""
-    from .indexar import indexar_vault
+    """Reimporta o vault (sem vetores — isso fica com o timer) se o índice estiver velho."""
+    from .conectores import atualizar
     ultimo = float(db.meta_get(con, "indexado_em", 0) or 0)
     if time.time() - ultimo > max_idade:
-        indexar_vault(con)
-        db.meta_set(con, "indexado_em", time.time())
-        con.commit()
+        atualizar(con, so=("vault",), vetores=False)  # o conector grava indexado_em
 
 
 # ---------------------------------------------------------------- busca

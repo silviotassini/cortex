@@ -7,7 +7,7 @@ Instalados com `deploy/instalar.sh` (copia `deploy/systemd/*` para `~/.config/sy
 | Unidade | Faz |
 |---|---|
 | `cortex-atualizar.timer` | dispara `cortex-atualizar.service` 2 min após o boot e a cada 10 min |
-| `cortex-atualizar.service` | `cortex atualizar` (vault incremental + vetores + Google) |
+| `cortex-atualizar.service` | `cortex atualizar` (conectores vault e Google + vetores pendentes) |
 | `cortex-web.service` | web app na porta 8765, reinicia se cair |
 | `cortex-backup.timer` | `cortex backup` todo dia às 03:30 (com até 10 min de atraso aleatório; roda depois se o PC estava desligado) |
 
@@ -90,6 +90,7 @@ toml > padrão. `uv run cortex config` mostra os valores em uso.
 | `vault.pastas.{diario,entretenimento,projetos,templates}` | — | `01-Diario`, `06-Entretenimento`, `04-Projetos`, `99-Templates` |
 | `google.token` | `CORTEX_GOOGLE_TOKEN` | `~/.config/cortex/google-token.json` (nesta máquina o toml aponta para o do auto-gct) |
 | `google.dias_antes` / `dias_depois` | — | 30 / 60 |
+| `vault.ativo`, `google.ativo` | — | `"auto"`: roda se disponível (pasta/token existe). `true`: indisponível vira erro (saída 1). `false`: nunca roda. Nesta máquina os dois estão `true`. |
 | `backup.pasta` | `CORTEX_BACKUP` | `<dados>/backups` |
 | `backup.manter` | — | 14 |
 

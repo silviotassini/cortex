@@ -1,6 +1,7 @@
 """CLI do cortex.
 
-  cortex atualizar [--forcar] [--sem-google] [--sem-vetores]   # vault + Google (usado pelo timer)
+  cortex atualizar [--forcar] [--so vault] [--sem-google] [--sem-vetores]   # conectores (usado pelo timer)
+  cortex conectores                                            # quais conectores rodam e por quê
   cortex buscar "texto" [--tipo filme] [--limite 5]
   cortex perguntar "pergunta" [--tipo diario]                # resposta do GLM com fontes
   cortex mcp                                                   # servidor MCP (stdio)
@@ -22,6 +23,7 @@ def main(argv=None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("atualizar")
     a.add_argument("--forcar", action="store_true", help="reprocessa todas as notas")
+    a.add_argument("--so", action="append", metavar="CONECTOR", help="só este conector (pode repetir)")
     a.add_argument("--sem-google", action="store_true")
     a.add_argument("--sem-vetores", action="store_true")
     b = sub.add_parser("buscar")
@@ -39,6 +41,7 @@ def main(argv=None) -> int:
     bk = sub.add_parser("backup")
     bk.add_argument("--manter", type=int, help="quantas cópias manter (padrão: backup.manter do toml, 14)")
     sub.add_parser("config")
+    sub.add_parser("conectores")
     args = p.parse_args(argv)
 
     if args.cmd == "mcp":
@@ -67,6 +70,14 @@ def main(argv=None) -> int:
         }, ensure_ascii=False, indent=2))
         return 0
 
+    if args.cmd == "conectores":
+        from . import conectores
+        for nome in conectores.NOMES:
+            rodar, rel = conectores.estado(nome)
+            print(f"{nome:8} {'roda' if rodar else ('ERRO' if 'erro' in rel else 'desligado')}"
+                  + ("" if rodar else f"  ({next(iter(rel.values()))})"))
+        return 0
+
     from . import db
     con = db.conectar()
     if args.cmd == "backup":
@@ -75,13 +86,11 @@ def main(argv=None) -> int:
         print(json.dumps(db.backup(con, BACKUP_PASTA, manter), ensure_ascii=False))
         return 0
     if args.cmd == "atualizar":
-        from .indexar import indexar
-        r = {"vault": indexar(con, vetores=not args.sem_vetores, forcar=args.forcar)}
-        if not args.sem_google:
-            from .google_sync import sincronizar
-            r["google"] = sincronizar(con)
+        from . import conectores
+        r = conectores.atualizar(con, so=args.so, pular=("google",) if args.sem_google else (),
+                                 forcar=args.forcar, vetores=not args.sem_vetores)
         print(json.dumps(r, ensure_ascii=False))
-        return 1 if "erro" in r.get("google", {}) else 0
+        return 1 if conectores.houve_erro(r) else 0
     if args.cmd == "buscar":
         from .consultas import buscar
         r = buscar(con, args.consulta, tipo=args.tipo, limite=args.limite)
