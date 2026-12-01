@@ -223,14 +223,15 @@ def lista_treinos(cn, p: str, semana: str | None = None) -> dict:
             "filtro": filtro, "semana": semana if filtro else None}
 
 
-def _gastos_do_cartao(cn):
-    """Gastos que vieram das faturas importadas (incluídos da fatura ou conciliados com ela), de todo o período."""
+def _gastos_do_cartao(cn, p: str):
+    """Gastos do período que vieram das faturas importadas (incluídos da fatura ou conciliados com ela)."""
+    d0, d1, rotulo = periodo(p)
     linhas = cn.execute(
         "SELECT g.data, g.hora, g.descricao, g.categoria, g.valor, i.cartao, i.parcela, i.parcelas, "
         "f.id AS fatura_id, f.vencimento FROM gastos g "
         "JOIN fatura_itens i ON i.gasto_id = g.id AND i.situacao IN ('incluido', 'conciliado') "
-        "JOIN faturas f ON f.id = i.fatura_id WHERE g.apagado IS NULL "
-        "ORDER BY g.data DESC, g.hora DESC, g.rowid DESC").fetchall()
+        "JOIN faturas f ON f.id = i.fatura_id WHERE g.apagado IS NULL AND g.data BETWEEN ? AND ? "
+        "ORDER BY g.data DESC, g.hora DESC, g.rowid DESC", (d0, d1)).fetchall()
     fonte = []
     for r in linhas:
         venc = r["vencimento"]
@@ -239,16 +240,16 @@ def _gastos_do_cartao(cn):
             rotulo += f" · parcela {r['parcela']}/{r['parcelas']}"
         fonte.append((r["data"], None, {"valor": r["valor"], "descricao": r["descricao"], "categoria": r["categoria"],
                                         "hora": r["hora"], "fatura": rotulo, "link": f"/fatura?f={r['fatura_id']}"}))
-    d0 = linhas[-1]["data"] if linhas else c.hoje().isoformat()
-    d1 = linhas[0]["data"] if linhas else d0
-    return d0, d1, "Cartão", fonte
+    if p == "tudo" and linhas:
+        d0 = linhas[-1]["data"]
+    return d0, d1, rotulo, fonte
 
 
-def lista_gastos(cn, p: str, cat: str | None = None) -> dict:
+def lista_gastos(cn, p: str, cat: str | None = None, cartao: bool = False) -> dict:
     """Todos os gastos do período; transferências aparecem marcadas e fora do total, como no card.
     cat (chave, ex. 'lazer' ou 'transferencia') restringe os lançamentos; o resumo continua completo."""
-    if p == "cartao":
-        d0, d1, rotulo, fonte = _gastos_do_cartao(cn)
+    if cartao:
+        d0, d1, rotulo, fonte = _gastos_do_cartao(cn, p)
     else:
         d0, d1, rotulo, dias = _dias_do_periodo(cn, p)
         fonte = ((data, caminho, g) for data, caminho, fm in dias

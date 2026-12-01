@@ -460,9 +460,13 @@ def metricas_treinos(request: Request, p: str = "30", semana: str = ""):
 
 
 @app.get("/metricas/gastos", response_class=HTMLResponse)
-def metricas_gastos(request: Request, p: str = "30", cat: str = ""):
-    p = p if p in v2.PERIODOS or p == "cartao" else "30"
-    return render(request, "metricas_gastos.html", m=v2.lista_gastos(con(), p, cat.strip() or None), p=p,
+def metricas_gastos(request: Request, p: str = "30", cat: str = "", cartao: str = ""):
+    if p == "cartao":  # link antigo da aba Cartão
+        p, cartao = "tudo", "1"
+    p = p if p in v2.PERIODOS else "30"
+    cartao = cartao == "1"
+    return render(request, "metricas_gastos.html", m=v2.lista_gastos(con(), p, cat.strip() or None, cartao),
+                  p=p, cartao=cartao,
                   periodos=v2.PERIODOS)
 
 

@@ -1,17 +1,18 @@
 {% extends "base.html" %}
 {% block titulo %}Gastos · Métricas · cortex{% endblock %}
 {% block conteudo %}
-<a class="voltar" href="/metricas?p={{ p if p in periodos else '30' }}">‹ Métricas</a>
-<h1>Gastos <small>{{ m.d0 | data_curta }} – {{ m.d1 | data_curta }}</small></h1>
-{% if m.filtro %}<p class="filtro-ativo">Mostrando só <strong>{{ m.filtro.nome }}</strong>: {{ m.filtro.n }} lançamento{{ 's' if m.filtro.n != 1 }}, {{ m.filtro.total }} · <a href="/metricas/gastos?p={{ p }}">ver todos os gastos</a></p>{% endif %}
+<a class="voltar" href="/metricas?p={{ p }}">‹ Métricas</a>
+{% set cq = '&cartao=1' if cartao else '' %}
+<h1>Gastos{% if cartao %} no cartão{% endif %} <small>{{ m.d0 | data_curta }} – {{ m.d1 | data_curta }}</small></h1>
+{% if m.filtro %}<p class="filtro-ativo">Mostrando só <strong>{{ m.filtro.nome }}</strong>: {{ m.filtro.n }} lançamento{{ 's' if m.filtro.n != 1 }}, {{ m.filtro.total }} · <a href="/metricas/gastos?p={{ p }}{{ cq }}">ver todos {{ 'do cartão' if cartao else 'os gastos' }}</a></p>{% endif %}
 <nav class="abas">
   {% for chave, (rotulo, _) in periodos.items() %}
-  <a href="/metricas/gastos?p={{ chave }}{% if m.filtro %}&amp;cat={{ m.filtro.chave | urlencode }}{% endif %}" {% if p == chave %}aria-current="page"{% endif %}>{{ rotulo }}</a>
+  <a href="/metricas/gastos?p={{ chave }}{{ cq }}{% if m.filtro %}&amp;cat={{ m.filtro.chave | urlencode }}{% endif %}" {% if p == chave %}aria-current="page"{% endif %}>{{ rotulo }}</a>
   {% endfor %}
   <span class="sep"></span>
-  <a href="/metricas/gastos?p=cartao{% if m.filtro %}&amp;cat={{ m.filtro.chave | urlencode }}{% endif %}" {% if p == 'cartao' %}aria-current="page"{% endif %}>Cartão</a>
+  <a href="/metricas/gastos?p={{ p }}{% if not cartao %}&amp;cartao=1{% endif %}{% if m.filtro %}&amp;cat={{ m.filtro.chave | urlencode }}{% endif %}" {% if cartao %}aria-current="page" title="clique para ver todos os gastos"{% endif %}>Cartão{% if cartao %} ✕{% endif %}</a>
 </nav>
-{% if p == 'cartao' %}<p class="rodape">Tudo o que veio das faturas importadas: itens incluídos da fatura e gastos lançados que casaram com ela. · <a href="/fatura">ver as faturas</a></p>{% endif %}
+{% if cartao %}<p class="rodape">Só o que veio das faturas importadas: itens incluídos da fatura e gastos lançados que casaram com ela. · <a href="/fatura">ver as faturas</a></p>{% endif %}
 
 {% if m.itens or m.resumo %}
 <div class="grade-hoje">
@@ -19,10 +20,10 @@
     <h2>Por categoria <small>sem transferências</small></h2>
     <table class="tabela-lista">
       <thead><tr><th>Categoria</th><th class="num">Lançamentos</th><th class="num">Total</th></tr></thead>
-      <tbody>{% for r in m.resumo %}<tr{% if m.filtro and m.filtro.chave == r.chave %} class="selecionada"{% endif %}><td><a href="/metricas/gastos?p={{ p }}&amp;cat={{ r.chave | urlencode }}">{{ r.categoria }}</a></td><td class="num">{{ r.n }}</td><td class="num">{{ r.valor }}</td></tr>{% endfor %}</tbody>
+      <tbody>{% for r in m.resumo %}<tr{% if m.filtro and m.filtro.chave == r.chave %} class="selecionada"{% endif %}><td><a href="/metricas/gastos?p={{ p }}{{ cq }}&amp;cat={{ r.chave | urlencode }}">{{ r.categoria }}</a></td><td class="num">{{ r.n }}</td><td class="num">{{ r.valor }}</td></tr>{% endfor %}</tbody>
       <tfoot><tr><td>Total</td><td class="num">{{ m.resumo | sum(attribute='n') }}</td><td class="num">{{ m.total }}</td></tr></tfoot>
     </table>
-    {% if m.transferencias %}<p class="rodape">+ <a href="/metricas/gastos?p={{ p }}&amp;cat=transferencia">{{ m.transferencias }} em transferências</a> (não contam como consumo).</p>{% endif %}
+    {% if m.transferencias %}<p class="rodape">+ <a href="/metricas/gastos?p={{ p }}{{ cq }}&amp;cat=transferencia">{{ m.transferencias }} em transferências</a> (não contam como consumo).</p>{% endif %}
   </section>
 </div>
 
@@ -46,6 +47,6 @@
   {% else %}<p class="vazio">Nenhum lançamento nessa categoria no período.</p>{% endif %}
 </section>
 {% else %}
-<p class="vazio">{% if p == 'cartao' %}Nenhum gasto veio de fatura importada ainda.{% else %}Nenhum gasto registrado no período.{% endif %}</p>
+<p class="vazio">{% if cartao %}Nenhum gasto de fatura importada no período.{% else %}Nenhum gasto registrado no período.{% endif %}</p>
 {% endif %}
 {% endblock %}
