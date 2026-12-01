@@ -22,7 +22,7 @@ BANCO = "itau"
 DATA = re.compile(r"^\d{2}/\d{2}$")
 ITEM = re.compile(r"^(\d{2}/\d{2}) (.+?) (- ?)?([\d.]+,\d{2})$")
 CARTAO = re.compile(r"^(.+?) \(final (\d{4})\)$")
-TOTAL_CARTAO = re.compile(r"^Lançamentos no cartão \(final (\d{4})\) ([\d.]+,\d{2})$")
+TOTAL_CARTAO = re.compile(r"^Lançamentos no cartão \(final (\d{4})\) (- ?)?([\d.]+,\d{2})$")
 IOF_INTER = re.compile(r"^Repasse de IOF em R\$ ([\d.]+,\d{2})$")
 CATEGORIA = re.compile(r"^([A-ZÀ-Ú][A-ZÀ-Ú ]+?) ?\.")
 PARCELA = re.compile(r"^(.*?)\s*(\d{2})/(\d{2})$")
@@ -50,12 +50,22 @@ def _linhas(pdf: Path) -> list[str]:
     except subprocess.CalledProcessError as e:
         raise FaturaIlegivel(f"não consegui ler o PDF: {e.stderr.strip()[:200]}") from None
     xml = re.sub(r"<!DOCTYPE[^>]*>", "", xml).replace('xmlns="http://www.w3.org/1999/xhtml"', "")
-    out = []
+    paginas = []
     for page in ET.fromstring(xml).iter("page"):
         palavras = [(float(w.get("xMin")), float(w.get("yMin")), w.text or "") for w in page.iter("word")]
-        # A coluna da direita começa onde as datas (dd/mm) dão um salto grande no eixo x.
-        xs = sorted({round(x) for x, _, s in palavras if DATA.match(s)})
-        corte = next((b - 3 for a, b in zip(xs, xs[1:]) if b - a > 120), float("inf"))
+        # Cada linha de item começa com a data (dd/mm): as duas posições x mais frequentes das datas são o
+        # início das duas colunas (datas no meio da descrição, como a parcela "02/06", são raras em cada x).
+        freq = collections.Counter(round(x / 4) * 4 for x, _, s in palavras if DATA.match(s))
+        inicios = [x for x, _ in freq.most_common()]
+        outra = next((x for x in inicios[1:] if abs(x - inicios[0]) >= 150), None)
+        paginas.append((palavras, max(inicios[0], outra) - 3 if outra is not None else None, bool(inicios)))
+    # Página com datas só numa coluna (ex.: a da direita tem só os limites de crédito): usa a divisa
+    # das outras páginas do documento. Páginas sem nenhuma data (resumo, simulações) ficam inteiras.
+    divisas = collections.Counter(c for _, c, _ in paginas if c is not None)
+    padrao = divisas.most_common(1)[0][0] if divisas else None
+    out = []
+    for palavras, corte, tem_datas in paginas:
+        corte = corte if corte is not None else (padrao if tem_datas and padrao is not None else float("inf"))
         for direita in (False, True):
             linhas: dict[float, list] = {}
             for x, y, s in palavras:
@@ -106,7 +116,7 @@ def ler(pdf: Path) -> dict:
             secao = None
             continue
         if m := TOTAL_CARTAO.match(linha):
-            totais[m[1]] = _num(m[2])
+            totais[m[1]] = _num(m[3]) * (-1 if m[2] else 1)
             continue
         if (m := CARTAO.match(linha)) and not linha.startswith("Lançamentos"):
             titular, cartao = m[1].strip(), m[2]
@@ -133,6 +143,7 @@ def ler(pdf: Path) -> dict:
         if it["secao"] == "compras":
             soma[it["cartao"]] += it["valor"]
     erradas = {c: (t, round(soma[c], 2)) for c, t in totais.items() if abs(t - soma[c]) > 0.005}
+    erradas.update({c: ("sem total", round(v, 2)) for c, v in soma.items() if c not in totais})
     geral = round(sum(it["valor"] for it in itens), 2)
     if not totais or erradas or abs(geral - _num(total[1])) > 0.005:
         raise FaturaIlegivel(f"a soma dos itens não bate com a fatura (cartões {erradas or 'ok'}; "
