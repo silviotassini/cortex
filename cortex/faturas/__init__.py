@@ -1,13 +1,14 @@
 """Fatura do cartão: importa o PDF, concilia com os gastos já lançados e deixa o resto para você confirmar.
 
-Para cada item da fatura (só dos cartões em `[fatura] cartoes` do cortex.toml):
+Só os itens dos cartões em `[fatura] cartoes` do cortex.toml são gravados (os de outras pessoas
+nem entram no banco). Para cada um:
   conciliado  já existe um gasto lançado com o mesmo valor (ao centavo) e data a até N dias
               (`tolerancia_dias`, padrão 3). Parcela: casa com o "parcela k/n" lançado na data da
               compra, ou com o valor total da compra ("6x R$ 457,78"). Não cria nada.
   provavel    há um gasto parecido (valor a até 5% ou R$ 2, data a até 1 dia, ex.: "(aprox.)"):
               você confirma se é o mesmo (o valor lançado é corrigido para o da fatura) ou não.
   pendente    nenhum gasto corresponde: você inclui (com a categoria sugerida ou outra) ou descarta.
-  ignorado    cartão de outra pessoa, ou ajuste de centavos do parcelamento.
+  ignorado    ajuste de centavos do parcelamento.
 Os gastos incluídos daqui ficam só no banco (não vão para o frontmatter do diário) e entram nas
 Métricas por categoria. Cada confirmação ensina uma regra estabelecimento → categoria.
 """
@@ -88,12 +89,9 @@ def _escolher(cands: list, item: dict):
 def _conciliar(con, itens: list[dict]) -> None:
     """Define situacao/gasto_id/motivo de cada item (em memória), em passadas do mais certo ao menos."""
     usados: set = set()
-    meus = set(FATURA_CARTOES)
     abertos = []
     for it in itens:
-        if it["cartao"] not in meus:
-            it.update(situacao="ignorado", motivo=f"cartão de outra pessoa (final {it['cartao']})")
-        elif it["valor"] < 0 and abs(it["valor"]) < 1:
+        if it["valor"] < 0 and abs(it["valor"]) < 1:
             it.update(situacao="ignorado", motivo="ajuste de centavos do parcelamento")
         else:
             abertos.append(it)
@@ -155,7 +153,8 @@ def importar(con, pdf: Path, simular: bool = False, senha: str | None = None) ->
         fid = E.uuid7()
         con.execute("INSERT INTO faturas VALUES (?, ?, ?, ?, ?, ?, ?)",
                     (fid, dados["banco"], dados["emissao"], dados["vencimento"], dados["total"], h, E.agora()))
-        itens = dados["itens"]
+        meus = set(FATURA_CARTOES)  # itens de cartões de outras pessoas não são gravados
+        itens = [it for it in dados["itens"] if it["cartao"] in meus]
         _conciliar(con, itens)
         for it in itens:
             if it["situacao"] in ("pendente", "provavel"):
