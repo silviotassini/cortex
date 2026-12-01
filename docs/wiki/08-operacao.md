@@ -39,11 +39,13 @@ uv run cortex atualizar --forcar                   # se mudou o indexador/trecho
 - **Modelo canônico**: `dias` (sono, humor), `exercicios`, `gastos`, `consumos` (leitura,
   filmes e séries do dia, ligados à obra por `midia_id`), `midias`, `projetos`. Ids UUIDv7;
   `apagado` é a lápide (as consultas filtram `apagado IS NULL`). Métricas, estante, pendências e
-  as ferramentas MCP leem daqui. Donos: o banco para as quatro primeiras (F3); o vault ainda para
-  `midias` e `projetos` (F4).
+  as ferramentas MCP leem daqui. O banco é o dono de todas (F3 e F4); o vault recebe uma cópia
+  editável no frontmatter e continua dono do corpo das notas.
 - `vinculos`: como cada entidade se liga a um registro externo (`fonte`, `id_externo` como
   `01-Diario/2026-11-30.md#gastos:m7q2rd`, `origem` = arquivo) e `hash_base`, o hash do último
   ponto em que banco e arquivo concordavam.
+- Mídias e projetos usam a mesma regra (`conectores/vault_notas.py`): uma nota = um registro; só
+  os campos que mudaram são escritos. Apagar a nota apaga o registro; o cortex nunca apaga notas.
 - **Sincronização do diário em 3 vias** (`conectores/vault_diario.py`), a cada `atualizar` e a cada
   gravação do `cortex.diario`/da web: só o arquivo mudou → importa (edição no Obsidian); só o banco
   mudou → escreve no frontmatter; os dois mudaram → vence o mais recente e o outro valor vai para

@@ -1,8 +1,9 @@
 """Grava métricas do diário no banco (o dono) e as reflete no frontmatter da nota diária.
 
-Com o vault ligado, a nota do dia é sincronizada antes (para trazer edições feitas à mão) e
-depois da gravação, e a nota da obra citada (leitura, filme, série) tem status/progresso
-atualizados. Sem vault, grava só no banco.
+Leitura, filme e série também atualizam a obra no banco (status, início/fim, progresso,
+episódio). Com o vault ligado, a nota do dia é sincronizada antes (para trazer edições feitas à
+mão) e depois da gravação, e a nota da obra recebe os campos que mudaram. Sem vault, grava só
+no banco.
 
 Exemplos (rodar de dentro do projeto cortex):
   uv run python -m cortex.diario sono --acordou 04:30
@@ -32,7 +33,7 @@ from ruamel.yaml.scalarstring import DoubleQuotedScalarString as Q
 from . import db, entidades as E
 from .config import PASTA_ENTRETENIMENTO, TZ
 from .schema import CATEGORIAS_GASTO, HORA, TIPOS_EXERCICIO
-from .vault import gravar, ler, normalizar, resolver_midia
+from .vault import normalizar
 
 ORDEM = ["tipo", "data", "sono", "humor", "exercicio", "gastos", "leitura", "filmes", "series"]
 LISTA = {"exercicio": "exercicios", "gastos": "gastos", "leitura": "livro", "filmes": "filme", "series": "serie"}
@@ -75,31 +76,44 @@ def nome_da_obra(path_ou_nome) -> str:
     return path_ou_nome.stem if hasattr(path_ou_nome, "stem") else str(path_ou_nome).strip().strip("[]")
 
 
-def atualizar_midia(path, data: dt.date, **mudancas) -> dict:
-    """Atualiza status/datas/progresso da nota de mídia; devolve o que mudou.
-    (A nota da obra ainda é a dona desses dados: passa para o banco na F4.)"""
-    fm, corpo = ler(path)
-    mudou = {}
-    status = fm.get("status")
-    novo_status = mudancas.pop("status", None)
-    if novo_status == "concluido" and status != "concluido":
-        fm["status"] = "concluido"
-        mudou["status"] = "concluido"
-        if not fm.get("fim"):
-            fm["fim"] = data
-            mudou["fim"] = data.isoformat()
-    elif novo_status == "em_andamento" and status in (None, "", "quero"):
-        fm["status"] = "em_andamento"
-        mudou["status"] = "em_andamento"
-        if not fm.get("inicio"):  # só marca início quando de fato começou agora
-            fm["inicio"] = data
-            mudou["inicio"] = data.isoformat()
+def achar_midia(con, nome: str, tipo: str):
+    """Obra (linha de `midias` + `origem`, a nota) pelo nome do arquivo, título ou título original."""
+    alvo = normalizar(nome.strip().strip("[]"))
+    obras = con.execute(
+        "SELECT m.*, v.origem FROM midias m LEFT JOIN vinculos v ON v.fonte = 'vault' AND v.entidade = 'midias' "
+        "AND v.entidade_id = m.id WHERE m.apagado IS NULL AND m.tipo = ? ORDER BY m.rowid", (tipo,)).fetchall()
+    for campos in (lambda o: [o["origem"].rsplit("/", 1)[-1][:-3] if o["origem"] else None],
+                   lambda o: [o["titulo"], o["titulo_original"]]):  # o nome do arquivo tem precedência
+        for o in obras:
+            if any(c and normalizar(c) == alvo for c in campos(o)):
+                return o
+    return None
+
+
+def nome_da_obra_registro(o) -> str:
+    """Como o diário cita a obra: o nome da nota (o wikilink) ou, sem nota, o título."""
+    return o["origem"].rsplit("/", 1)[-1][:-3] if o["origem"] else o["titulo"]
+
+
+def atualizar_midia(con, obra, data: dt.date, origem: str, status: str | None = None, **mudancas) -> dict:
+    """Atualiza status/datas/progresso da obra no banco; devolve o que mudou."""
+    novos, mudou = {}, {}
+    atual = obra["status"]
+    if status == "concluido" and atual != "concluido":
+        novos["status"] = mudou["status"] = "concluido"
+        if not obra["fim"]:
+            novos["fim"] = mudou["fim"] = data.isoformat()
+    elif status == "em_andamento" and atual in (None, "", "quero"):
+        novos["status"] = mudou["status"] = "em_andamento"
+        if not obra["inicio"]:  # só marca início quando de fato começou agora
+            novos["inicio"] = mudou["inicio"] = data.isoformat()
+    extra = json.loads(obra["extra"] or "{}")
     for k, v in mudancas.items():
-        if v not in (None, "") and fm.get(k) != v:
-            fm[k] = v
-            mudou[k] = v
+        if v not in (None, "") and extra.get(k) != v:
+            extra[k] = mudou[k] = v
     if mudou:
-        gravar(path, fm, corpo)
+        novos["extra"] = json.dumps(extra, ensure_ascii=False, sort_keys=True)
+        E.alterar(con, "midias", obra["id"], novos, origem)
     return mudou
 
 
@@ -169,7 +183,7 @@ def _executar(con, a, data: dt.date, origem: str) -> dict:
     if vault:  # primeiro traz edições manuais do frontmatter, para não sobrescrevê-las
         cv.sincronizar_data(con, d)
     r = {"status": "gravado", "data": d, "arquivo": None, "campo": a.cmd}
-    midia = None  # (nota da obra, mudanças) para atualizar depois
+    midia = None  # nota da obra a sincronizar depois de gravar
 
     if a.cmd == "mostrar":
         from .consultas import dias_registrados
@@ -227,8 +241,8 @@ def _executar(con, a, data: dt.date, origem: str) -> dict:
     elif a.cmd in ("leitura", "filme", "serie"):
         tipo = {"leitura": "livro"}.get(a.cmd, a.cmd)
         nome = a.livro if a.cmd == "leitura" else a.titulo
-        nota = resolver_midia(nome, tipo) if vault else None
-        titulo = nome_da_obra(nota or nome)
+        obra = achar_midia(con, nome, tipo)
+        titulo = nome_da_obra_registro(obra) if obra else nome_da_obra(nome)
         _dia(con, d, origem)
         atual = _consumo(con, d, tipo, titulo)
         if a.cmd == "leitura":
@@ -250,9 +264,11 @@ def _executar(con, a, data: dt.date, origem: str) -> dict:
             E.inserir(con, "consumos", {"data": d, "tipo": tipo, "titulo": titulo, **novo}, origem)
         elif not E.alterar(con, "consumos", atual["id"], novo, origem) and a.cmd != "leitura":
             r["status"] = "duplicado"
-        if nota:
-            midia = (nota, st, mud)
-        elif vault:
+        if obra:
+            r["midia"] = atualizar_midia(con, obra, data, origem, status=st, **mud)
+            if vault and obra["origem"]:
+                midia = cv.VAULT / obra["origem"]
+        else:
             pasta = {"livro": "livros", "filme": "filmes", "serie": "series"}[tipo]
             r["aviso"] = f"{a.cmd if a.cmd != 'leitura' else 'livro'} sem nota em {PASTA_ENTRETENIMENTO}/{pasta}: {nome}"
 
@@ -289,9 +305,7 @@ def _executar(con, a, data: dt.date, origem: str) -> dict:
     if vault:
         r["arquivo"] = cv.sincronizar_data(con, d)["arquivo"]
         if midia:
-            nota, st, mud = midia
-            r["midia"] = atualizar_midia(nota, data, status=st, **mud)
-            cv.importar_arquivo(con, nota)
+            cv.sincronizar_nota(con, midia)
     E.resolver_consumos(con)
     return json.loads(json.dumps(r, default=str))
 

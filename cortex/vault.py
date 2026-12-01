@@ -68,21 +68,3 @@ def normalizar(s: str) -> str:
     """Minúsculas, sem acento e sem pontuação, para comparar títulos."""
     s = unicodedata.normalize("NFKD", str(s)).encode("ascii", "ignore").decode()
     return "".join(c for c in s.lower() if c.isalnum())
-
-
-def resolver_midia(nome: str, tipo: str | None = None) -> Path | None:
-    """Acha a nota de filme/série/livro por nome do arquivo, titulo ou titulo_original."""
-    alvo = normalizar(nome.strip().strip("[]"))
-    pastas = [PASTAS_MIDIA[tipo]] if tipo else PASTAS_MIDIA.values()
-    for pasta in pastas:
-        for p in sorted((ENTRETENIMENTO / pasta).glob("*.md")):
-            if normalizar(p.stem) == alvo:
-                return p
-            try:
-                fm, _ = ler(p)
-            except Exception:
-                continue  # frontmatter inválido: o validador aponta
-            for campo in ("titulo", "titulo_original"):
-                if fm.get(campo) and normalizar(fm[campo]) == alvo:
-                    return p
-    return None

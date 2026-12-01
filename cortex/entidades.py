@@ -5,9 +5,9 @@ Toda escrita passa por `inserir`, `alterar` ou `apagar`, que registram a mudanç
 hash de um registro seja o mesmo venha ele do banco ou de um arquivo (base da sincronização em
 3 vias: `vinculos.hash_base` guarda o hash do último ponto em que os dois lados concordavam).
 
-`sincronizar` aplica no banco o estado de uma unidade de origem em que a fonte ainda é a dona
-(hoje: mídias e projetos do vault). O diário, em que o banco é o dono, tem sincronização própria
-em `conectores/vault_diario.py`. Nada aqui faz commit.
+A sincronização com o vault (o banco é o dono; o vault recebe uma cópia editável) fica em
+`conectores/vault_diario.py` (diário) e `conectores/vault_notas.py` (mídias, projetos).
+Nada aqui faz commit.
 """
 
 from __future__ import annotations
@@ -73,6 +73,8 @@ def normal(entidade: str, valores: dict) -> dict:
             v = float(v)
         elif k in INTEIROS:
             v = int(v)
+        elif k == "extra":  # JSON canônico: a ordem das chaves não conta como mudança
+            v = json.dumps(json.loads(v) if isinstance(v, str) else v, ensure_ascii=False, sort_keys=True)
         else:
             v = str(v)
         out[k] = v
@@ -163,36 +165,6 @@ def registrar_conflito(con, entidade, ent_id, fonte, id_externo, data, valor_ban
                  None if valor_banco is None else json.dumps(valor_banco, ensure_ascii=False),
                  None if valor_externo is None else json.dumps(valor_externo, ensure_ascii=False),
                  vencedor, agora()))
-
-
-def sincronizar(con, fonte: str, origem: str, itens: dict[str, tuple[str, dict]]) -> dict:
-    """Aplica no banco o estado atual de uma unidade de origem cuja fonte é a dona dos dados.
-
-    itens: {id_externo: (entidade, valores)} com TUDO o que a origem contém agora; o que tinha
-    vínculo com esta origem e não veio é apagado. `itens = {}` apaga tudo da origem.
-    Devolve contagens {"novos", "alterados", "apagados"}.
-    """
-    existentes = {r[0]: (r[1], r[2], r[3]) for r in con.execute(
-        "SELECT id_externo, entidade, entidade_id, hash_base FROM vinculos WHERE fonte = ? AND origem = ?",
-        (fonte, origem))}
-    n = {"novos": 0, "alterados": 0, "apagados": 0}
-    for id_ext, (entidade, valores) in itens.items():
-        h = hash_de(entidade, valores)
-        antigo = existentes.get(id_ext)
-        if antigo and antigo[0] == entidade:
-            if antigo[2] != h:
-                n["alterados"] += alterar(con, entidade, antigo[1], valores, fonte)
-                vincular(con, fonte, id_ext, origem, entidade, antigo[1], h)
-            continue
-        if antigo:  # mesmo id externo, outra entidade (ex.: nota mudou de tipo): recria
-            apagar(con, antigo[0], antigo[1], fonte)
-        vincular(con, fonte, id_ext, origem, entidade, inserir(con, entidade, valores, fonte), h)
-        n["novos"] += 1
-    for id_ext, (entidade, ent_id, _) in existentes.items():
-        if id_ext not in itens:
-            n["apagados"] += apagar(con, entidade, ent_id, fonte)
-            desvincular(con, fonte, id_ext)
-    return n
 
 
 def resolver_consumos(con) -> int:

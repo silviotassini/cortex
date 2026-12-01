@@ -76,7 +76,8 @@ Campos por tipo:
 - **série:** `criador, diretor, temporada, episodio, total_temporadas, total_episodios`
 - **livro:** `autor, paginas, progresso`
 
-Regras automáticas (`cortex.diario` e ações da web): `inicio` só é preenchido na passagem
+Estes campos são gravados no banco (o dono, desde a F4) e copiados para a nota; editar à mão no
+Obsidian também vale (o próximo `cortex atualizar` importa). Regras automáticas (`cortex.diario` e ações da web): `inicio` só é preenchido na passagem
 `quero → em_andamento`; "terminei" marca `concluido` e preenche `fim`; `--ate T1E5` atualiza
 `temporada`/`episodio` da série.
 

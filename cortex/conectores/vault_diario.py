@@ -272,6 +272,33 @@ def aplicar(fm, final: dict, pos: dict) -> bool:
 
 # ---------------------------------------------------------------- sincronização
 
+def tres_vias(con, entidade: str, ent_id: str, base: str, fv: dict | None, mtime: float,
+              id_externo: str, data: str | None, r: dict) -> dict | None:
+    """Decide um registro que tem vínculo: compara arquivo (fv) e banco com a base do último sync,
+    aplica no banco o que veio do arquivo e devolve o valor final (None = apagado)."""
+    linha = E.ler(con, entidade, ent_id)
+    b = E.valores_de(entidade, linha)
+    hf, hd = E.hash_de(entidade, fv), E.hash_de(entidade, b)
+
+    def importar() -> None:
+        if fv is None:
+            r["apagados"] += E.apagar(con, entidade, ent_id, NOME)
+        else:
+            r["alterados"] += E.alterar(con, entidade, ent_id, fv, NOME)
+
+    if hf != base and hd == base:      # só o arquivo mudou: importa
+        importar()
+        return fv
+    if hf == base or hf == hd:         # nada mudou, ou só o banco, ou os dois iguais
+        return b
+    externo = linha is None or mtime > E.instante(linha["atualizado"])  # os dois mudaram
+    E.registrar_conflito(con, entidade, ent_id, NOME, id_externo, data, b, fv, "externo" if externo else "banco")
+    r["conflitos"] += 1
+    if externo:
+        importar()
+    return fv if externo else b
+
+
 def arquivo_da_data(con, data: str) -> Path:
     r = con.execute("SELECT v.origem FROM dias d JOIN vinculos v ON v.fonte = ? AND v.entidade = 'dias' "
                     "AND v.entidade_id = d.id WHERE d.data = ? ORDER BY d.apagado IS NOT NULL, d.rowid LIMIT 1",
@@ -316,12 +343,6 @@ def sincronizar(con, p: Path, data: str, simular: bool = False) -> dict:
             continue
         vinc[id_ext.split("#", 1)[1]] = (entidade, ent_id, base)
 
-    def importar(entidade, ent_id, valores) -> None:
-        if valores is None:
-            r["apagados"] += E.apagar(con, entidade, ent_id, NOME)
-        else:
-            r["alterados"] += E.alterar(con, entidade, ent_id, valores, NOME)
-
     # Registros gravados pelo cortex que ainda não estão no arquivo.
     usados = set(arq) | set(vinc)
     do_banco = {}  # chave → (entidade, id, valores)
@@ -347,22 +368,7 @@ def sincronizar(con, p: Path, data: str, simular: bool = False) -> dict:
         fv = arq[chave][1] if chave in arq else None
         if chave in vinc:
             entidade, ent_id, base = vinc[chave]
-            linha = E.ler(con, entidade, ent_id)
-            b = E.valores_de(entidade, linha)
-            hf, hd = E.hash_de(entidade, fv), E.hash_de(entidade, b)
-            if hf != base and hd == base:          # só o arquivo mudou: importa
-                importar(entidade, ent_id, fv)
-                vf = fv
-            elif hf == base or hf == hd:           # nada mudou, ou só o banco, ou os dois iguais
-                vf = b
-            else:                                  # os dois mudaram, cada um de um jeito
-                externo = linha is None or mtime > E.instante(linha["atualizado"])
-                E.registrar_conflito(con, entidade, ent_id, NOME, f"{rel}#{chave}", data, b, fv,
-                                     "externo" if externo else "banco")
-                r["conflitos"] += 1
-                if externo:
-                    importar(entidade, ent_id, fv)
-                vf = fv if externo else b
+            vf = tres_vias(con, entidade, ent_id, base, fv, mtime, f"{rel}#{chave}", data, r)
             if vf is not None:
                 final[chave] = (entidade, ent_id, vf)
         elif chave in do_banco:                    # nos dois lados, sem vínculo: junta (banco por cima)

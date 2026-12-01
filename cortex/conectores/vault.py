@@ -7,7 +7,8 @@ viram `midias` e projetos viram `projetos`. Cada arquivo é uma unidade de sync 
 Donos (docs/wiki/11-banco-central.md):
   - métricas do diário: o banco. O conector exporta para o frontmatter e importa as edições
     manuais em 3 vias (conectores/vault_diario.py);
-  - mídias e projetos: ainda o vault (F4); o banco só espelha;
+  - campos do frontmatter de mídias e projetos: o banco (F4), também em 3 vias
+    (conectores/vault_notas.py);
   - texto livre (corpo das notas): o vault.
 """
 
@@ -23,13 +24,13 @@ from pathlib import Path
 from .. import db, entidades, indexar
 from ..config import IGNORAR_PASTAS, IGNORAR_SUFIXOS, VAULT
 from ..vault import ler
-from . import vault_diario
+from . import vault_diario, vault_notas
 from .vault_diario import _int, _num, _txt
 
 NOME = "vault"
 # Suba este número quando mudar o mapeamento frontmatter → entidades: o próximo
 # `atualizar` repassa todas as notas (só as entidades; a busca não é refeita).
-VERSAO_ENTIDADES = "2"
+VERSAO_ENTIDADES = "3"
 MIDIA = ("filme", "serie", "livro")
 CAMPOS_MIDIA = ("titulo_original", "ano", "status", "inicio", "fim", "nota", "nota_critica", "plataforma")
 CAMPOS_PROJETO = ("status", "prioridade", "inicio", "prazo", "repo")
@@ -104,12 +105,12 @@ def itens_da_nota(rel: str, tipo: str | None, titulo: str, fm: dict) -> dict:
             tipo=tipo, titulo=titulo, titulo_original=_txt(fm.get("titulo_original")), ano=_int(fm.get("ano")),
             status=_txt(fm.get("status")), inicio=_txt(fm.get("inicio")), fim=_txt(fm.get("fim")),
             nota=_num(fm.get("nota")), nota_critica=_txt(fm.get("nota_critica")),
-            plataforma=_txt(fm.get("plataforma")), extra=json.dumps(extra, ensure_ascii=False)))}
+            plataforma=_txt(fm.get("plataforma")), extra=json.dumps(extra, ensure_ascii=False, sort_keys=True)))}
     if tipo == "projeto":
         extra = {k: v for k, v in fm.items() if k not in ("tipo", "titulo", *CAMPOS_PROJETO)}
         return {rel: ("projetos", dict(
             titulo=titulo, **{k: _txt(fm.get(k)) for k in CAMPOS_PROJETO},
-            extra=json.dumps(extra, ensure_ascii=False)))}
+            extra=json.dumps(extra, ensure_ascii=False, sort_keys=True)))}
     return {}
 
 
@@ -122,6 +123,7 @@ class _Rodada:
         self.con, self.forcar, self.simular = con, forcar, simular
         self.refazer = forcar or db.meta_get(con, "entidades_vault") != VERSAO_ENTIDADES
         self.notas = {r["caminho"]: (r["id"], r["hash"]) for r in con.execute("SELECT id, caminho, hash FROM notas")}
+        self.com_vinculo = {r[0] for r in con.execute("SELECT DISTINCT origem FROM vinculos WHERE fonte = ?", (NOME,))}
         self.vistos: set[str] = set()
         self.novas = self.alteradas = 0
         self.ent = {"novos": 0, "alterados": 0, "apagados": 0}
@@ -160,8 +162,15 @@ class _Rodada:
                     h = hashlib.sha256(bruto).hexdigest()
                     igual = rel in self.notas and self.notas[rel][1] == h
                     fm, corpo, _ = ler_tolerante(p)
-        else:
-            self.somar(entidades.sincronizar(self.con, NOME, rel, itens_da_nota(rel, tipo, titulo, fm)))
+        elif tipo in (*MIDIA, "projeto") or rel in self.com_vinculo:
+            if diario_tambem:
+                n = vault_notas.sincronizar(self.con, p, self.simular)
+                self.somar(n)
+                if n["exportado"] and not self.simular:
+                    bruto = p.read_bytes()
+                    h = hashlib.sha256(bruto).hexdigest()
+                    igual = rel in self.notas and self.notas[rel][1] == h
+                    fm, corpo, _ = ler_tolerante(p)
         if not igual or self.forcar:
             st = p.stat()
             _, nova = indexar.gravar_nota(self.con, dict(
@@ -179,6 +188,12 @@ class _Rodada:
         """Sincroniza o diário de uma data: arquivo que mudou, registros do banco que o arquivo
         ainda não tem, ou arquivo que sumiu."""
         self.somar(vault_diario.sincronizar(self.con, p, data, self.simular))
+        if p.exists() and not self.simular:
+            self.refazer_busca(p)
+
+    def nota(self, p: Path) -> None:
+        """Mídia/projeto cujo registro mudou no banco, ou cuja nota sumiu."""
+        self.somar(vault_notas.sincronizar(self.con, p, self.simular))
         if p.exists() and not self.simular:
             self.refazer_busca(p)
 
@@ -218,6 +233,8 @@ def importar(con, forcar: bool = False, simular: bool = False) -> dict:
             r.isolado(str(p.relative_to(VAULT)), r.arquivo, p)
         for data, p in vault_diario.datas_pendentes(con).items():
             r.isolado(str(p.relative_to(VAULT)), r.data, data, p)
+        for p in vault_notas.pendentes(con):
+            r.isolado(str(p.relative_to(VAULT)), r.nota, p)
         removidas = 0
         for rel, (nota_id, _) in list(r.notas.items()):
             if rel not in r.vistos and nota_id is not None:
@@ -228,8 +245,8 @@ def importar(con, forcar: bool = False, simular: bool = False) -> dict:
             if rel not in r.vistos:
                 if diario:  # o arquivo do diário sumiu: os registros vão junto
                     r.isolado(rel, r.data, rel.rsplit("/", 1)[-1][:-3], VAULT / rel)
-                else:
-                    r.somar(entidades.sincronizar(con, NOME, rel, {}))
+                else:  # a nota de mídia/projeto sumiu
+                    r.isolado(rel, r.nota, VAULT / rel)
         if any(r.ent.values()):
             entidades.resolver_consumos(con)
         db.meta_set(con, "entidades_vault", VERSAO_ENTIDADES)
@@ -267,9 +284,13 @@ def sincronizar_data(con, data: str) -> dict:
             "exportado": bool(r.exportados)}
 
 
-def importar_arquivo(con, p: Path) -> None:
-    """Reimporta uma nota (ex.: a da obra, depois que o `cortex.diario` mudou o status). Sem commit."""
+def sincronizar_nota(con, p: Path) -> dict:
+    """Sincroniza só uma nota de mídia/projeto (depois de gravar no banco). Sem commit."""
     r = _Rodada(con, False, False)
-    r.arquivo(p)
-    if any(r.ent.values()):
-        entidades.resolver_consumos(con)
+    try:
+        r.nota(p)
+    except Exception as e:
+        raise ValueError(f"não consegui sincronizar {p.relative_to(VAULT)} ({type(e).__name__}: "
+                         f"{str(e).splitlines()[0][:120]}); corrija a nota e tente de novo") from e
+    return {"arquivo": str(p.relative_to(VAULT)), "entidades": r.ent, "conflitos": r.conflitos,
+            "exportado": bool(r.exportados)}

@@ -331,12 +331,13 @@ def _rodar_diario(cn, args: list[str]) -> dict:
 
 def acao_midia(cn, caminho: str, acao: str, valor: str = "") -> dict:
     """Avança episódio, registra progresso ou marca como terminado — sempre pelo cortex.diario,
-    que grava o consumo no banco (e no diário de hoje) e atualiza a nota da obra."""
-    r = cn.execute("SELECT tipo, fm FROM notas WHERE caminho = ? AND tipo IN ('filme','serie','livro')",
+    que grava o consumo e a obra no banco e os reflete no diário de hoje e na nota da obra."""
+    r = cn.execute("SELECT m.tipo, m.extra FROM midias m JOIN vinculos v ON v.fonte = 'vault' "
+                   "AND v.entidade = 'midias' AND v.entidade_id = m.id WHERE v.origem = ? AND m.apagado IS NULL",
                    (caminho,)).fetchone()
     if not r:
         raise AcaoInvalida("obra não encontrada")
-    tipo, fm = r["tipo"], json.loads(r["fm"])
+    tipo, fm = r["tipo"], json.loads(r["extra"] or "{}")  # temporada, episodio, paginas…
     nome = caminho.rsplit("/", 1)[-1][:-3]
 
     if acao == "episodio" and tipo == "serie":
@@ -365,7 +366,8 @@ def acao_midia(cn, caminho: str, acao: str, valor: str = "") -> dict:
 
 # ---------------------------------------------------------------- Conflitos de sincronização
 
-ROTULO_ENTIDADE = {"dias": "sono/humor", "exercicios": "treino", "gastos": "gasto", "consumos": "leitura/filme/série"}
+ROTULO_ENTIDADE = {"dias": "sono/humor", "exercicios": "treino", "gastos": "gasto", "consumos": "leitura/filme/série",
+                   "midias": "obra", "projetos": "projeto"}
 ROTULO_CAMPO = {"sono_qualidade": "sono", "distancia_km": "km", "duracao_min": "min"}
 
 
@@ -380,6 +382,8 @@ def _resumo(entidade: str, v: dict | None) -> str:
             continue
         if k == "valor":
             partes.append("R$ " + f"{x:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."))
+        elif isinstance(x, list):
+            partes.append(f"{k} {', '.join(map(str, x))}")
         elif isinstance(x, float):
             partes.append(f"{ROTULO_CAMPO.get(k, k)} {x:g}".replace(".", ","))
         elif k in ("titulo", "descricao", "tipo", "categoria"):
@@ -389,6 +393,15 @@ def _resumo(entidade: str, v: dict | None) -> str:
     return " · ".join(partes) or "vazio"
 
 
+def _diferencas(a: dict, b: dict) -> tuple[dict, dict]:
+    """Só os campos (inclusive os de `extra`) em que os dois lados divergem."""
+    a = {**json.loads(a.pop("extra", None) or "{}"), **a}
+    b = {**json.loads(b.pop("extra", None) or "{}"), **b}
+    chaves = [k for k in dict.fromkeys([*a, *b]) if a.get(k) != b.get(k)]
+    vazio = lambda v: "—" if v is None else v  # noqa: E731  (campo sem valor de um dos lados)
+    return {k: vazio(a.get(k)) for k in chaves}, {k: vazio(b.get(k)) for k in chaves}
+
+
 def conflitos(cn, so_id: int | None = None) -> list[dict]:
     """Conflitos ainda não vistos: os dois lados mudaram o mesmo registro entre dois syncs."""
     onde, args = ("id = ?", (so_id,)) if so_id else ("resolvido IS NULL", ())
@@ -396,6 +409,8 @@ def conflitos(cn, so_id: int | None = None) -> list[dict]:
     for r in cn.execute(f"SELECT * FROM conflitos WHERE {onde} ORDER BY detectado DESC", args):
         banco = json.loads(r["valor_banco"]) if r["valor_banco"] else None
         externo = json.loads(r["valor_externo"]) if r["valor_externo"] else None
+        if r["entidade"] in ("midias", "projetos") and banco and externo:
+            banco, externo = _diferencas(banco, externo)
         out.append({"id": r["id"], "data": r["data"], "o_que": ROTULO_ENTIDADE.get(r["entidade"], r["entidade"]),
                     "arquivo": (r["id_externo"] or "").split("#")[0], "vencedor": r["vencedor"],
                     "banco": _resumo(r["entidade"], banco), "externo": _resumo(r["entidade"], externo),
@@ -425,9 +440,12 @@ def resolver_conflito(cn, conflito_id: int, escolha: str) -> dict:
                     E.apagar(cn, r["entidade"], r["entidade_id"], "conflito")
                 else:
                     E.alterar(cn, r["entidade"], r["entidade_id"], json.loads(perdedor), "conflito")
-                if estado("vault")[0] and r["data"]:
-                    from ..conectores.vault import sincronizar_data
-                    sincronizar_data(cn, r["data"])
+                if estado("vault")[0]:
+                    from ..conectores import vault as cv
+                    if r["entidade"] in ("midias", "projetos"):
+                        cv.sincronizar_nota(cn, cv.VAULT / r["id_externo"])
+                    elif r["data"]:
+                        cv.sincronizar_data(cn, r["data"])
             cn.execute("UPDATE conflitos SET resolvido = ?, resolucao = ? WHERE id = ?",
                        (E.agora(), "trocado" if escolha == "trocar" else "mantido", conflito_id))
         cn.commit()

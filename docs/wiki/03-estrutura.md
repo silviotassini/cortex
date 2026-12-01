@@ -7,7 +7,7 @@ cortex/
 ├── cortex/                    pacote Python
 │   ├── __main__.py            CLI `cortex` (atualizar, buscar, mcp, web, validar)
 │   ├── config.py              caminhos e variáveis de ambiente (banco, embeddings, Google)
-│   ├── vault.py               ler/gravar notas (ruamel.yaml), achar obra pelo nome
+│   ├── vault.py               ler/gravar notas (ruamel.yaml), normalizar títulos
 │   ├── schema.py              schema canônico + validador (`python -m cortex.schema`)
 │   ├── diario.py              grava métricas do diário no banco e na nota do dia (`python -m cortex.diario`)
 │   ├── db.py                  esquema SQLite, conexão, migrações versionadas, backup
@@ -17,6 +17,7 @@ cortex/
 │   ├── conectores/            origens de dados (contrato em __init__.py)
 │   │   ├── vault.py           sincroniza o vault (incremental, por hash; `--simular`)
 │   │   ├── vault_diario.py    diário ↔ banco em 3 vias (exporta, importa edições, conflitos)
+│   │   ├── vault_notas.py     mídias e projetos ↔ banco em 3 vias (uma nota = um registro)
 │   │   └── google.py          espelho da Agenda/Tarefas; concluir/reabrir tarefa
 │   ├── consultas.py           buscar, ler_nota, diario, metricas, agenda, tarefas, linha do tempo…
 │   ├── mcp_server.py          servidor MCP (11 ferramentas) para o Hermes

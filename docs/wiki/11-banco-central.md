@@ -191,7 +191,17 @@ Cada fase deixa o sistema funcionando e pode virar um commit independente.
   é a do `cortex.diario` (categorias, tipos de exercício, horários).
   Ficou para a F4: o status/progresso das obras ainda é gravado na nota da obra.
 
-**F4 · Mídia e projetos** no mesmo esquema da F3. O corpo da nota continua sendo do vault.
+**F4 · Mídia e projetos** no mesmo esquema da F3. O corpo da nota continua sendo do vault. — ✅ feita em 30/11/2026
+- Feito: `conectores/vault_notas.py` (uma nota = um registro, `id_externo` = caminho) reusa a
+  decisão em 3 vias do diário (`vault_diario.tres_vias`) e só escreve no frontmatter as colunas e
+  as chaves de `extra` que mudaram. `extra` virou JSON canônico (chaves ordenadas) em
+  `entidades.normal`, para a ordem não contar como mudança. O `cortex.diario` acha a obra no
+  banco (`achar_midia`) e grava status/início/fim/progresso/episódio em `midias`; a nota da obra
+  recebe a cópia. A ação de mídia da web lê `midias.extra`. Saem `vault.resolver_midia` e
+  `entidades.sincronizar`. Transição (VERSAO_ENTIDADES 3): nenhum arquivo reescrito. Validação:
+  telas e saídas do MCP idênticas às da F3.
+- Limites: o cortex não cria nem apaga notas de obra/projeto (registro apagado no banco com a nota
+  ainda lá volta a valer); criar registros sem nota fica para a F5.
 
 **F5 · Modo sem vault**
 - `cortex init` (cria config e banco, pergunta quais conectores ligar), `cortex google login`.
