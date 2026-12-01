@@ -223,29 +223,55 @@ def lista_treinos(cn, p: str, semana: str | None = None) -> dict:
             "filtro": filtro, "semana": semana if filtro else None}
 
 
+def _gastos_do_cartao(cn):
+    """Gastos que vieram das faturas importadas (incluídos da fatura ou conciliados com ela), de todo o período."""
+    linhas = cn.execute(
+        "SELECT g.data, g.hora, g.descricao, g.categoria, g.valor, i.cartao, i.parcela, i.parcelas, "
+        "f.id AS fatura_id, f.vencimento FROM gastos g "
+        "JOIN fatura_itens i ON i.gasto_id = g.id AND i.situacao IN ('incluido', 'conciliado') "
+        "JOIN faturas f ON f.id = i.fatura_id WHERE g.apagado IS NULL "
+        "ORDER BY g.data DESC, g.hora DESC, g.rowid DESC").fetchall()
+    fonte = []
+    for r in linhas:
+        venc = r["vencimento"]
+        rotulo = f"final {r['cartao']} · fatura {venc[8:10]}/{venc[5:7]}"
+        if r["parcelas"]:
+            rotulo += f" · parcela {r['parcela']}/{r['parcelas']}"
+        fonte.append((r["data"], None, {"valor": r["valor"], "descricao": r["descricao"], "categoria": r["categoria"],
+                                        "hora": r["hora"], "fatura": rotulo, "link": f"/fatura?f={r['fatura_id']}"}))
+    d0 = linhas[-1]["data"] if linhas else c.hoje().isoformat()
+    d1 = linhas[0]["data"] if linhas else d0
+    return d0, d1, "Cartão", fonte
+
+
 def lista_gastos(cn, p: str, cat: str | None = None) -> dict:
     """Todos os gastos do período; transferências aparecem marcadas e fora do total, como no card.
     cat (chave, ex. 'lazer' ou 'transferencia') restringe os lançamentos; o resumo continua completo."""
-    d0, d1, rotulo, dias = _dias_do_periodo(cn, p)
+    if p == "cartao":
+        d0, d1, rotulo, fonte = _gastos_do_cartao(cn)
+    else:
+        d0, d1, rotulo, dias = _dias_do_periodo(cn, p)
+        fonte = ((data, caminho, g) for data, caminho, fm in dias
+                 for g in sorted(fm.get("gastos") or [], key=_chave_hora, reverse=True))
     itens = []
     cats = defaultdict(lambda: {"n": 0, "v": 0.0, "chave": ""})
     total = transferencias = 0.0
-    for data, caminho, fm in dias:
-        for g in sorted(fm.get("gastos") or [], key=_chave_hora, reverse=True):
-            v = g.get("valor") or 0
-            chave_g = g.get("categoria") or "outros"
-            transf = chave_g == "transferencia"
-            nome_cat = "Transferência" if transf else NOMES_CATEGORIA.get(chave_g, chave_g)
-            itens.append({"data": data, "caminho": caminho, "hora": str(g.get("hora") or ""),
-                          "descricao": g.get("descricao") or "", "categoria": nome_cat, "valor": moeda(v),
-                          "v": v, "chave": chave_g, "transferencia": transf})
-            if transf:
-                transferencias += v
-            else:
-                total += v
-                cats[nome_cat]["n"] += 1
-                cats[nome_cat]["v"] += v
-                cats[nome_cat]["chave"] = chave_g
+    for data, caminho, g in fonte:
+        v = g.get("valor") or 0
+        chave_g = g.get("categoria") or "outros"
+        transf = chave_g == "transferencia"
+        nome_cat = "Transferência" if transf else NOMES_CATEGORIA.get(chave_g, chave_g)
+        itens.append({"data": data, "caminho": caminho, "hora": str(g.get("hora") or ""),
+                      "descricao": g.get("descricao") or "", "categoria": nome_cat, "valor": moeda(v),
+                      "v": v, "chave": chave_g, "transferencia": transf,
+                      "fatura": g.get("fatura"), "link": g.get("link")})
+        if transf:
+            transferencias += v
+        else:
+            total += v
+            cats[nome_cat]["n"] += 1
+            cats[nome_cat]["v"] += v
+            cats[nome_cat]["chave"] = chave_g
     resumo = [{"categoria": k, "chave": r["chave"], "n": r["n"], "valor": moeda(r["v"])}
               for k, r in sorted(cats.items(), key=lambda x: -x[1]["v"])]
     filtro = None

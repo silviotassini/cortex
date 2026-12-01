@@ -1,14 +1,17 @@
 {% extends "base.html" %}
 {% block titulo %}Gastos · Métricas · cortex{% endblock %}
 {% block conteudo %}
-<a class="voltar" href="/metricas?p={{ p }}">‹ Métricas</a>
+<a class="voltar" href="/metricas?p={{ p if p in periodos else '30' }}">‹ Métricas</a>
 <h1>Gastos <small>{{ m.d0 | data_curta }} – {{ m.d1 | data_curta }}</small></h1>
 {% if m.filtro %}<p class="filtro-ativo">Mostrando só <strong>{{ m.filtro.nome }}</strong>: {{ m.filtro.n }} lançamento{{ 's' if m.filtro.n != 1 }}, {{ m.filtro.total }} · <a href="/metricas/gastos?p={{ p }}">ver todos os gastos</a></p>{% endif %}
 <nav class="abas">
   {% for chave, (rotulo, _) in periodos.items() %}
   <a href="/metricas/gastos?p={{ chave }}{% if m.filtro %}&amp;cat={{ m.filtro.chave | urlencode }}{% endif %}" {% if p == chave %}aria-current="page"{% endif %}>{{ rotulo }}</a>
   {% endfor %}
+  <span class="sep"></span>
+  <a href="/metricas/gastos?p=cartao{% if m.filtro %}&amp;cat={{ m.filtro.chave | urlencode }}{% endif %}" {% if p == 'cartao' %}aria-current="page"{% endif %}>Cartão</a>
 </nav>
+{% if p == 'cartao' %}<p class="rodape">Tudo o que veio das faturas importadas: itens incluídos da fatura e gastos lançados que casaram com ela. · <a href="/fatura">ver as faturas</a></p>{% endif %}
 
 {% if m.itens or m.resumo %}
 <div class="grade-hoje">
@@ -31,9 +34,9 @@
     <tbody>
     {% for g in m.itens %}
     <tr{% if g.transferencia %} class="transf"{% endif %}>
-      <td class="data"><a href="{{ g.caminho | link_nota }}">{{ g.data | data_curta }}</a></td>
+      <td class="data"><a href="{{ g.link or (g.caminho | link_nota) }}">{{ g.data | data_curta }}</a></td>
       <td class="opcional">{{ g.hora or '—' }}</td>
-      <td>{{ g.descricao or '—' }}{% if g.transferencia %} <span class="etiqueta">transferência</span>{% endif %}</td>
+      <td>{{ g.descricao or '—' }}{% if g.fatura %} <small class="sutil">{{ g.fatura }}</small>{% endif %}{% if g.transferencia %} <span class="etiqueta">transferência</span>{% endif %}</td>
       <td class="opcional">{{ g.categoria }}</td>
       <td class="num">{{ g.valor }}</td>
     </tr>
@@ -43,6 +46,6 @@
   {% else %}<p class="vazio">Nenhum lançamento nessa categoria no período.</p>{% endif %}
 </section>
 {% else %}
-<p class="vazio">Nenhum gasto registrado no período.</p>
+<p class="vazio">{% if p == 'cartao' %}Nenhum gasto veio de fatura importada ainda.{% else %}Nenhum gasto registrado no período.{% endif %}</p>
 {% endif %}
 {% endblock %}
