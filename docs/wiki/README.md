@@ -17,6 +17,7 @@ reler o código.
 | [09 · Problemas e soluções](09-problemas.md) | O que deu errado no caminho e como resolver de novo |
 | [10 · Próximos passos](10-proximos-passos.md) | O que ficou pendente e ideias |
 | [11 · Plano: banco como centro](11-banco-central.md) | Inversão vault → banco, conectores, sync e escolha do banco |
+| [12 · Plano: normalizar o banco](12-normalizacao.md) | Domínios, cartões, mídias e links: fases N0–N4 e decisões em aberto |
 
 **Resumo em uma linha:** o vault Obsidian é a fonte da verdade; o cortex padroniza as notas,
 indexa tudo (mais Google Agenda e Tarefas) num SQLite com busca por texto e por significado, e
