@@ -13,6 +13,8 @@
   cortex init [--sem-vault | --vault CAMINHO] [--google]       # configura do zero (pergunta o que faltar)
   cortex google login [--credenciais ARQ] [--substituir]       # autoriza Agenda e Tarefas (OAuth)
   cortex exportar [--pasta DIR] [--sem-markdown] [--git]       # JSONL + markdown, contra o aprisionamento
+  cortex fatura importar ARQ.pdf [--simular]                   # fatura do cartão: concilia com os gastos lançados
+  cortex fatura revisar | incluir ID [--categoria C] | descartar ID | mesmo ID | diferente ID | incluir-novos
 """
 
 from __future__ import annotations
@@ -61,6 +63,19 @@ def main(argv=None) -> int:
     gl.add_argument("--credenciais", help="JSON do cliente OAuth (padrão: google.credenciais do toml)")
     gl.add_argument("--token", help="onde gravar o token (padrão: google.token do toml)")
     gl.add_argument("--substituir", action="store_true")
+    fa = sub.add_parser("fatura", help="fatura do cartão (PDF): importar e revisar")
+    fsub = fa.add_subparsers(dest="acao", required=True)
+    fi = fsub.add_parser("importar")
+    fi.add_argument("arquivo")
+    fi.add_argument("--simular", action="store_true", help="mostra o resumo sem gravar")
+    fsub.add_parser("listar")
+    fsub.add_parser("revisar", help="itens novos e prováveis, com o id curto de cada um")
+    for nome in ("incluir", "descartar", "mesmo", "diferente", "desfazer"):
+        x = fsub.add_parser(nome)
+        x.add_argument("item", help="id do item (basta o começo, como no `revisar`)")
+        if nome == "incluir":
+            x.add_argument("--categoria")
+    fsub.add_parser("incluir-novos", help="inclui todos os novos da última fatura com a categoria sugerida")
     ex = sub.add_parser("exportar", help="exporta tudo em JSONL e markdown")
     ex.add_argument("--pasta", help="destino (padrão: <dados>/exportacao)")
     ex.add_argument("--sem-markdown", action="store_true")
@@ -115,6 +130,9 @@ def main(argv=None) -> int:
         con = db.conectar(db.copia_temporaria())  # nem a migração do banco é gravada
     else:
         con = db.conectar()
+    if args.cmd == "fatura":
+        from .faturas import cli
+        return cli(con, args)
     if args.cmd == "exportar":
         from pathlib import Path
 

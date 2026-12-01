@@ -26,6 +26,10 @@ credenciais = "~/.config/cortex/google-credenciais.json"   # cliente OAuth "App 
 dias_antes = 30                           # janela da agenda copiada
 dias_depois = 60
 
+[fatura]                                  # fatura do cartão (PDF): cortex fatura importar
+cartoes = ["1234", "5678"]                # finais dos SEUS cartões; os outros da fatura ficam de fora
+# tolerancia_dias = 3                     # diferença de datas aceita na conciliação
+
 [backup]
 # pasta = "~/.local/share/cortex/backups"
 manter = 14                               # cópias mais recentes mantidas pelo `cortex backup`

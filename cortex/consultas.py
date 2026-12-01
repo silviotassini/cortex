@@ -162,7 +162,8 @@ def _consumo(r) -> dict | str:
 
 def dias_registrados(con, d0: str = "0000-00-00", d1: str = "9999-12-31",
                      desc: bool = False) -> list[tuple[str, str | None, dict]]:
-    """[(data, arquivo de origem, métricas)] dos dias com diário no período.
+    """[(data, arquivo de origem, métricas)] dos dias com algum registro no período (diário ou,
+    por exemplo, só gastos importados da fatura do cartão).
 
     As métricas têm o formato do frontmatter do diário (sono, humor, exercicio, gastos,
     leitura, filmes, series), mas vêm das tabelas do modelo canônico.
@@ -186,15 +187,15 @@ def dias_registrados(con, d0: str = "0000-00-00", d1: str = "9999-12-31",
             ("consumos", lambda r: CHAVE_CONSUMO[r["tipo"]], _consumo)):
         for r in con.execute(f"SELECT * FROM {tabela} WHERE apagado IS NULL AND data BETWEEN ? AND ? "
                              f"ORDER BY data, rowid", (d0, d1)):
-            if r["data"] in dias:
-                dias[r["data"]][1].setdefault(chave(r), []).append(item(r))
+            # dia sem registro em `dias` (ex.: gasto que veio só da fatura do cartão) também conta
+            dias.setdefault(r["data"], (None, {}))[1].setdefault(chave(r), []).append(item(r))
     sem_arquivo = [d for d, (origem, _) in dias.items() if origem is None]
     if sem_arquivo:  # sem vault: o diário do dia pode ser uma nota criada no cortex
         notas = dict(con.execute(
             f"SELECT data, caminho FROM notas WHERE tipo = 'diario' AND data IN ({','.join('?' * len(sem_arquivo))}) "
             f"ORDER BY fonte DESC", sem_arquivo).fetchall()[::-1])
         dias.update({d: (notas.get(d), dias[d][1]) for d in sem_arquivo})
-    return [(d, origem, m) for d, (origem, m) in dias.items()]
+    return [(d, origem, m) for d, (origem, m) in sorted(dias.items(), reverse=desc)]
 
 
 # ---------------------------------------------------------------- notas

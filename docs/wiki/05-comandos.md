@@ -22,6 +22,10 @@ uv run cortex config                    # configuração em uso (toml, env, padr
 uv run cortex init [--sem-vault | --vault CAMINHO] [--google] [--sim]   # configura do zero
 uv run cortex google login [--credenciais ARQ] [--substituir]          # gera o token OAuth (navegador)
 uv run cortex exportar [--pasta DIR] [--sem-markdown] [--git]          # JSONL + markdown, contra o aprisionamento
+uv run cortex fatura importar FATURA.pdf [--simular]   # fatura Itaú: concilia com os gastos lançados
+uv run cortex fatura revisar                           # prováveis e novos (id curto)
+uv run cortex fatura mesmo|diferente|incluir [--categoria C]|descartar|desfazer ID
+uv run cortex fatura incluir-novos                     # todos os novos com a categoria sugerida
 uv run cortex web                       # web app em 127.0.0.1:8765 (o systemd já faz isso)
 uv run cortex mcp                       # servidor MCP stdio (o Hermes inicia sozinho)
 ```

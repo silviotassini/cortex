@@ -63,6 +63,16 @@ uv run cortex atualizar --forcar                   # se mudou o indexador/trecho
 - `cortex exportar [--git]`: `dados/*.jsonl` (entidades vivas, notas, Google, `mudancas`, `conflitos`)
   e `markdown/` no formato de vault (as pastas do `cortex.toml`). Ida e volta testada: usar esse
   `markdown/` como vault de um banco novo reproduz métricas, mídias, projetos e diários.
+- **Fatura do cartão** (`faturas`, `fatura_itens`, `regras_categoria`; migração 5): `cortex fatura
+  importar` ou a página /fatura (envio do PDF). O leitor do Itaú confere a soma de cada cartão com o
+  total impresso e a soma geral com o "Total desta fatura"; se não bater, recusa (layout mudou).
+  Só os cartões de `[fatura] cartoes` entram. Conciliação: valor exato e data a até
+  `tolerancia_dias` = já lançado; parcela casa com "parcela k/n" (na data da compra) ou com o valor
+  total; parecido (≤5% ou R$ 2, ±1 dia) = provável; resto = novo. Prováveis e novos esperam você
+  (Pendências → Fatura). Gastos incluídos da fatura ficam fora do frontmatter do diário
+  (`vault_diario.FORA_DO_DIARIO`), mas entram nas Métricas (dias só com gastos também contam).
+  Categoria sugerida: regra aprendida → palavras-chave → categoria do banco. Precisa do `pdftotext`
+  (poppler-utils). Skill do Hermes: `~/.hermes/skills/productivity/cortex-fatura`.
 - `cortex atualizar --simular [--diff]`: roda numa cópia temporária do banco e não grava no vault;
   mostra quais arquivos seriam reescritos.
 - Mudou o mapeamento frontmatter → entidades (`conectores/vault.py`)? Suba `VERSAO_ENTIDADES`:

@@ -195,7 +195,35 @@ def _m004_fonte_notas(con) -> None:
     con.execute("CREATE INDEX notas_fonte ON notas(fonte)")
 
 
-MIGRACOES = [_m001_base, _m002_entidades, _m003_dono_banco, _m004_fonte_notas]
+FATURAS = """
+-- Fatura do cartão (PDF do banco). Cada item é conciliado com um gasto já lançado ou espera
+-- a sua confirmação. Os gastos incluídos a partir da fatura não vão para o frontmatter do diário.
+CREATE TABLE faturas (
+    id TEXT PRIMARY KEY, banco TEXT NOT NULL, emissao TEXT, vencimento TEXT, total REAL,
+    arquivo_hash TEXT UNIQUE NOT NULL, importada TEXT NOT NULL) STRICT;
+CREATE TABLE fatura_itens (
+    id TEXT PRIMARY KEY, fatura_id TEXT NOT NULL REFERENCES faturas(id),
+    cartao TEXT, titular TEXT, secao TEXT,      -- compras | internacional | servicos
+    data TEXT NOT NULL,                         -- da compra (parcela: a compra original)
+    descricao TEXT NOT NULL, valor REAL NOT NULL,
+    parcela INTEGER, parcelas INTEGER, categoria_banco TEXT,
+    categoria TEXT, categoria_origem TEXT,      -- sugerida: regra | banco | gasto | voce
+    situacao TEXT NOT NULL,                     -- conciliado | provavel | pendente | incluido | descartado | ignorado
+    gasto_id TEXT REFERENCES gastos(id),        -- o gasto lançado (conciliado/provável) ou criado (incluído)
+    motivo TEXT) STRICT;
+CREATE INDEX fatura_itens_fatura ON fatura_itens(fatura_id, situacao);
+CREATE INDEX fatura_itens_gasto ON fatura_itens(gasto_id);
+CREATE TABLE regras_categoria (            -- estabelecimento da fatura → categoria, aprendida com você
+    padrao TEXT PRIMARY KEY, categoria TEXT NOT NULL, vezes INTEGER NOT NULL, atualizado TEXT NOT NULL) STRICT
+"""
+
+
+def _m005_faturas(con) -> None:
+    for comando in _comandos(FATURAS):
+        con.execute(comando)
+
+
+MIGRACOES = [_m001_base, _m002_entidades, _m003_dono_banco, _m004_fonte_notas, _m005_faturas]
 
 
 class BancoMaisNovo(RuntimeError):

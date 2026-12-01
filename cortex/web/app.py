@@ -23,6 +23,7 @@ from fastapi.templating import Jinja2Templates
 from .. import consultas as c
 from .. import db
 from . import v2
+from ..schema import CATEGORIAS_GASTO
 from ..vault import VAULT, normalizar
 
 AQUI = Path(__file__).parent
@@ -98,6 +99,7 @@ def render(request: Request, nome: str, **ctx) -> HTMLResponse:
 
 
 tpl.env.filters.update(moeda=v2.moeda, num=v2.num)
+tpl.env.globals["CATEGORIAS_GASTO"] = CATEGORIAS_GASTO
 
 
 @app.middleware("http")
@@ -367,6 +369,79 @@ def acao_nota(request: Request, titulo: str = Form(""), corpo: str = Form(""), t
         cn.rollback()
         return HTMLResponse(f'<p class="erro-texto">{html.escape(str(e))}</p>')
     return HTMLResponse("", headers={"HX-Redirect": destino})
+
+
+# ---------------------------------------------------------------- Fatura do cartão
+
+@app.get("/fatura", response_class=HTMLResponse)
+def fatura(request: Request, f: str = ""):
+    from .. import faturas as F
+    cn = con()
+    todas = F.faturas(cn)
+    atual = next((x for x in todas if x["fatura"] == f), todas[0] if todas else None)
+    return render(request, "fatura.html", faturas=todas, f=atual,
+                  itens=F.a_revisar(cn, atual["fatura"]) if atual else [])
+
+
+@app.post("/acao/fatura/importar", response_class=HTMLResponse)
+async def acao_fatura_importar(request: Request):
+    import tempfile
+    from .. import faturas as F
+    form = await request.form()
+    arquivo = form.get("arquivo")
+    if not arquivo or not getattr(arquivo, "filename", ""):
+        return HTMLResponse('<span class="erro-texto">Escolha o PDF da fatura.</span>')
+    with tempfile.NamedTemporaryFile(suffix=".pdf") as tmp:
+        tmp.write(await arquivo.read())
+        tmp.flush()
+        try:
+            r = F.importar(con(), Path(tmp.name))
+        except (F.FaturaInvalida, ValueError) as e:
+            return HTMLResponse(f'<span class="erro-texto">{html.escape(str(e))[:300]}</span>')
+    return HTMLResponse("", headers={"HX-Redirect": f"/fatura?f={r['fatura']}"})
+
+
+@app.post("/acao/fatura/{fatura_id}/incluir-pendentes", response_class=HTMLResponse)
+def acao_fatura_incluir_todos(request: Request, fatura_id: str):
+    from .. import faturas as F
+    cn = con()
+    if not cn.in_transaction:
+        cn.execute("BEGIN IMMEDIATE")
+    try:
+        F.incluir_pendentes(cn, fatura_id)
+        cn.commit()
+    except BaseException:
+        cn.rollback()
+        raise
+    return HTMLResponse("", headers={"HX-Redirect": f"/fatura?f={fatura_id}"})
+
+
+@app.post("/acao/fatura/item/{item_id}", response_class=HTMLResponse)
+def acao_fatura_item(request: Request, item_id: str, acao: str = Form(...), categoria: str = Form("")):
+    from .. import faturas as F
+    cn = con()
+    erro = None
+    if not cn.in_transaction:
+        cn.execute("BEGIN IMMEDIATE")
+    try:
+        {"incluir": lambda: F.incluir(cn, item_id, categoria or None),
+         "descartar": lambda: F.descartar(cn, item_id),
+         "mesmo": lambda: F.e_o_mesmo(cn, item_id),
+         "diferente": lambda: F.nao_e_o_mesmo(cn, item_id),
+         "desfazer": lambda: F.desfazer(cn, item_id)}[acao]()
+        cn.commit()
+    except (F.FaturaInvalida, KeyError) as e:
+        cn.rollback()
+        erro = str(e)
+    except BaseException:
+        cn.rollback()
+        raise
+    it = cn.execute("SELECT i.*, g.data AS g_data, g.valor AS g_valor, g.descricao AS g_descricao, "
+                    "g.categoria AS g_categoria FROM fatura_itens i LEFT JOIN gastos g ON g.id = i.gasto_id "
+                    "WHERE i.id = ?", (item_id,)).fetchone()
+    if not it:
+        return HTMLResponse('<li class="erro">Item não encontrado.</li>')
+    return render(request, "_fatura_item.html", it=dict(it), erro=erro)
 
 
 # ---------------------------------------------------------------- Métricas e Pendências (v2)

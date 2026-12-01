@@ -38,6 +38,7 @@ uv run cortex mcp                              # servidor MCP (stdio) — regist
 uv run cortex web                              # web app em http://127.0.0.1:8765
 uv run cortex backup                           # cópia do banco com rotação (timer diário)
 uv run cortex config                           # configuração em uso (~/.config/cortex/cortex.toml)
+uv run cortex fatura importar fatura.pdf       # fatura do cartão Itaú: concilia e deixa os novos para revisar (/fatura)
 deploy/instalar.sh                             # systemd --user: timer de 10 min, backup diário, web sempre de pé
 ```
 

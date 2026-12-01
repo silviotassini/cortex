@@ -13,6 +13,8 @@ cortex/
 │   ├── notas.py               notas de texto livre criadas no cortex (fonte = 'cortex', sem vault)
 │   ├── inicio.py              `cortex init` e `cortex google login`
 │   ├── exportar.py            `cortex exportar`: JSONL + markdown (vault pronto) + git
+│   ├── faturas/               fatura do cartão: importar, conciliar, revisar (`cortex fatura`, página /fatura)
+│   │   └── itau.py            leitor do PDF do Itaú (pdftotext -bbox-layout, confere as somas)
 │   ├── db.py                  esquema SQLite, conexão, migrações versionadas, backup
 │   ├── embed.py               cliente de embeddings (OpenAI-compatível; Nemotron na DGX02 via ~/.config/cortex/env)
 │   ├── indexar.py             camada de busca: trechos, FTS, vetores e eventos derivados de `notas`
@@ -28,7 +30,7 @@ cortex/
 │       ├── app.py             rotas FastAPI, filtros de data, proteção de escrita
 │       ├── v2.py              dados de Métricas, Pendências, ações sobre mídia e conflitos
 │       ├── templates/         base, hoje, linha, estante, busca, nota, metricas, pendencias,
-│       │                      e parciais (_tarefa, _obra, _conflito, _resultados, _linha_dias), nota_form
+│       │                      e parciais (_tarefa, _obra, _conflito, _resultados, _linha_dias), nota_form, fatura, _fatura_item
 │       └── static/            style.css, htmx.min.js, icone.svg, icone-192/512.png
 ├── deploy/
 │   ├── instalar.sh            instala timer + web app no systemd --user

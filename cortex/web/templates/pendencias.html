@@ -4,6 +4,14 @@
 <h1>Pendências <small>{{ pend.total or 'nada' }} para olhar</small></h1>
 <div class="grade-hoje">
 
+  {% if pend.fatura %}
+  <section class="cartao" id="fatura">
+    <h2>Fatura do cartão <small>{{ pend.fatura | length }}</small></h2>
+    <p>{{ pend.fatura | length }} item{{ "s" if pend.fatura | length != 1 }} da fatura esperando você confirmar se entra{{ "m" if pend.fatura | length != 1 }} nos gastos.</p>
+    <p><a class="botao" href="/fatura#revisar">Revisar a fatura</a></p>
+  </section>
+  {% endif %}
+
   {% if pend.conflitos %}
   <section class="cartao" id="conflitos">
     <h2>Conflitos de sincronização <small>{{ pend.conflitos | length }}</small></h2>

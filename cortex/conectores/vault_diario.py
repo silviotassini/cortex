@@ -39,6 +39,9 @@ NOME = "vault"
 ORDEM = ["tipo", "data", "sono", "humor", "exercicio", "gastos", "leitura", "filmes", "series"]
 TEMPLATE = VAULT / PASTA_TEMPLATES / "log_diario.md"
 ENTIDADES_DIA = ("dias", "exercicios", "gastos", "consumos")
+# Gastos incluídos a partir da fatura do cartão ficam só no banco (não poluem o diário).
+FORA_DO_DIARIO = {"gastos": " AND NOT EXISTS (SELECT 1 FROM fatura_itens f WHERE f.gasto_id = t.id "
+                            "AND f.situacao = 'incluido')"}
 # lista do frontmatter → (entidade, tipo de consumo)
 LISTAS = {"exercicio": ("exercicios", None), "gastos": ("gastos", None),
           "leitura": ("consumos", "livro"), "filmes": ("consumos", "filme"), "series": ("consumos", "serie")}
@@ -311,8 +314,8 @@ def _sem_vinculo(con, data: str):
     for entidade in ENTIDADES_DIA:
         for linha in con.execute(
                 f"SELECT * FROM {entidade} t WHERE data = ? AND apagado IS NULL AND NOT EXISTS ("
-                f"SELECT 1 FROM vinculos v WHERE v.fonte = ? AND v.entidade = ? AND v.entidade_id = t.id) "
-                f"ORDER BY rowid", (data, NOME, entidade)):
+                f"SELECT 1 FROM vinculos v WHERE v.fonte = ? AND v.entidade = ? AND v.entidade_id = t.id)"
+                f"{FORA_DO_DIARIO.get(entidade, '')} ORDER BY rowid", (data, NOME, entidade)):
             yield entidade, linha
 
 
@@ -421,7 +424,8 @@ def datas_pendentes(con) -> dict[str, Path]:
         for linha in con.execute(
                 f"SELECT t.*, v.origem AS _origem, v.hash_base AS _base, v.id_externo AS _ext FROM {entidade} t "
                 f"LEFT JOIN vinculos v ON v.fonte = ? AND v.entidade = ? AND v.entidade_id = t.id "
-                f"WHERE t.apagado IS NULL OR v.id_externo IS NOT NULL", (NOME, entidade)):
+                f"WHERE (t.apagado IS NULL OR v.id_externo IS NOT NULL){FORA_DO_DIARIO.get(entidade, '')}",
+                (NOME, entidade)):
             if linha["_ext"] is None or E.hash_de(entidade, E.valores_de(entidade, linha)) != linha["_base"]:
                 if linha["data"] not in out:
                     out[linha["data"]] = VAULT / linha["_origem"] if linha["_origem"] else arquivo_da_data(con, linha["data"])

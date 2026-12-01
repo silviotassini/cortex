@@ -161,7 +161,9 @@ def dados_metricas(cn, p: str) -> dict:
             leituras[str(l.get("livro", "")).strip("[]")] += 1
         filmes += [(data, str(f).strip("[]")) for f in fm.get("filmes") or []]
 
-    return {"d0": d0, "d1": d1, "rotulo": rotulo, "dias_com_diario": len(dias),
+    com_diario = cn.execute("SELECT count(DISTINCT data) FROM dias WHERE apagado IS NULL AND data BETWEEN ? AND ?",
+                            (d0, d1)).fetchone()[0]
+    return {"d0": d0, "d1": d1, "rotulo": rotulo, "dias_com_diario": com_diario,
             "exercicio": exercicio, "gastos": gastos, "sono": sono,
             "series": sorted(eps.items(), key=lambda x: -x[1]), "episodios": sum(eps.values()),
             "leitura": sorted(leituras.items(), key=lambda x: -x[1]), "filmes": filmes}
@@ -299,7 +301,8 @@ def pendencias(cn) -> dict:
         if dias is None or dias >= 30:
             projetos.append({**p, "dias": dias})
 
-    grupos = {"conflitos": conflitos(cn), "atrasadas": atrasadas, "sem_data": sem_data, "faltas": faltas,
+    fatura = cn.execute("SELECT count(*) FROM fatura_itens WHERE situacao IN ('pendente', 'provavel')").fetchone()[0]
+    grupos = {"fatura": [None] * fatura, "conflitos": conflitos(cn), "atrasadas": atrasadas, "sem_data": sem_data, "faltas": faltas,
               "sem_diario": sem_diario, "paradas": paradas, "sem_nota": sem_nota, "projetos": projetos}
     return {**grupos, "total": sum(len(v) for k, v in grupos.items() if k != "sem_data")}
 
@@ -311,6 +314,7 @@ def contar_pendencias(cn) -> int:
     n = cn.execute("SELECT count(*) FROM g_tarefas WHERE status = 'needsAction' AND vencimento < ?",
                    (hs,)).fetchone()[0]
     n += cn.execute("SELECT count(*) FROM conflitos WHERE resolvido IS NULL").fetchone()[0]
+    n += cn.execute("SELECT count(*) FROM fatura_itens WHERE situacao IN ('pendente', 'provavel')").fetchone()[0]
     semana = (c.hoje() - dt.timedelta(days=6)).isoformat()
     return n + len(c.metricas_nao_registradas(cn, semana, hs)["possiveis_faltas"])
 

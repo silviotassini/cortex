@@ -92,6 +92,12 @@ GOOGLE_DIAS_DEPOIS = int(_valor(None, "google.dias_depois", 60))
 
 
 
+# Fatura do cartão: finais dos cartões cujos gastos entram no cortex (os outros ficam de fora)
+# e quantos dias de diferença a conciliação aceita entre o lançamento manual e o da fatura.
+FATURA_CARTOES = [str(c) for c in _valor(None, "fatura.cartoes", [])]
+FATURA_DIAS = int(_valor(None, "fatura.tolerancia_dias", 3))
+
+
 def conector_ativo(nome: str) -> bool | None:
     """`<nome>.ativo` no toml: True, False ou None (= "auto", o padrão)."""
     v = _valor(None, f"{nome}.ativo", "auto")

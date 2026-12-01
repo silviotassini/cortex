@@ -1,0 +1,31 @@
+<li class="item-fatura {{ it.situacao }}" id="fi-{{ it.id }}">
+  <span class="hora">{{ it.data | data_curta }}</span>
+  <span class="corpo-item">
+    <strong>{{ it.descricao }}</strong>{% if it.parcela %} <small class="sutil">parcela {{ it.parcela }}/{{ it.parcelas }}</small>{% endif %}
+    <span class="num">{{ it.valor | moeda }}</span>
+    {% if it.situacao == 'provavel' %}
+      <br><small>Parece ser: {{ it.g_descricao }} · {{ it.g_valor | moeda }} em {{ it.g_data | data_curta }} ({{ it.g_categoria }})</small>
+    {% elif it.situacao in ('incluido', 'descartado', 'conciliado') %}
+      <br><small class="sutil">{{ {'incluido': 'Incluído como ' ~ (it.categoria or ''), 'descartado': 'Não incluído', 'conciliado': 'É o mesmo gasto: valor corrigido para o da fatura'}[it.situacao] }}</small>
+    {% endif %}
+    {% if erro %}<br><small class="erro-texto">{{ erro }}</small>{% endif %}
+  </span>
+  <span class="acoes">
+    {% set alvo = 'hx-target="closest li" hx-swap="outerHTML" hx-disabled-elt="this"' %}
+    {% if it.situacao == 'provavel' %}
+      <button class="botao" hx-post="/acao/fatura/item/{{ it.id }}" hx-vals='{"acao": "mesmo"}' {{ alvo | safe }}>É o mesmo</button>
+      <button class="botao sutil-btn" hx-post="/acao/fatura/item/{{ it.id }}" hx-vals='{"acao": "diferente"}' {{ alvo | safe }}>Não é</button>
+    {% elif it.situacao == 'pendente' %}
+      <form class="progresso" hx-post="/acao/fatura/item/{{ it.id }}" {{ alvo | safe }}>
+        <input type="hidden" name="acao" value="incluir">
+        <select name="categoria" aria-label="Categoria de {{ it.descricao }}">
+          {% for c in CATEGORIAS_GASTO %}<option value="{{ c }}" {% if c == it.categoria %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+        <button class="botao">Incluir</button>
+      </form>
+      <button class="botao sutil-btn" hx-post="/acao/fatura/item/{{ it.id }}" hx-vals='{"acao": "descartar"}' {{ alvo | safe }}>Não incluir</button>
+    {% elif it.situacao in ('incluido', 'descartado') %}
+      <button class="botao sutil-btn" hx-post="/acao/fatura/item/{{ it.id }}" hx-vals='{"acao": "desfazer"}' {{ alvo | safe }}>Desfazer</button>
+    {% endif %}
+  </span>
+</li>

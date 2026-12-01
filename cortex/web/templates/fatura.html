@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block titulo %}Fatura do cartão · cortex{% endblock %}
+{% block conteudo %}
+<h1>Fatura do cartão {% if f %}<small>vence {{ f.vencimento | data_curta }}</small>{% endif %}</h1>
+
+<form class="enviar-fatura" hx-post="/acao/fatura/importar" hx-encoding="multipart/form-data" hx-target="#msg-fatura"
+      hx-disabled-elt="button" hx-indicator="#msg-fatura">
+  <input type="file" name="arquivo" accept="application/pdf" required aria-label="PDF da fatura">
+  <button class="botao" type="submit">Importar fatura</button>
+  {% if faturas | length > 1 %}
+  <select aria-label="Outras faturas" onchange="location.href='/fatura?f=' + this.value">
+    {% for x in faturas %}<option value="{{ x.fatura }}" {% if f and x.fatura == f.fatura %}selected{% endif %}>vence {{ x.vencimento | data_curta }}{% if x.a_revisar %} · {{ x.a_revisar }} a revisar{% endif %}</option>{% endfor %}
+  </select>
+  {% endif %}
+  <span id="msg-fatura" role="status"></span>
+</form>
+
+{% if not f %}
+<p class="vazio">Nenhuma fatura importada ainda. Envie o PDF aqui ou mande para o Hermes.</p>
+{% else %}
+<div class="grade-hoje">
+  <section class="cartao">
+    <h2>Resumo <small>seus cartões</small></h2>
+    <p class="resumo-fatura"><strong>{{ f.seus_cartoes | moeda }}</strong> de {{ f.total_fatura | moeda }} da fatura</p>
+    <ul class="lista">
+      {% for chave, rotulo in [('conciliado', 'já estavam lançados'), ('incluido', 'incluídos por você'), ('provavel', 'parecem já lançados — confirme'), ('pendente', 'novos — confirme'), ('descartado', 'não incluídos')] %}
+      {% if f[chave] %}<li><span class="num">{{ f[chave].itens }}</span><span>{{ rotulo }} · {{ f[chave].valor | moeda }}</span></li>{% endif %}
+      {% endfor %}
+    </ul>
+  </section>
+  <section class="cartao">
+    <h2>Por categoria <small>conciliados, incluídos e a revisar</small></h2>
+    {% set maior = (f.por_categoria.values() | max) if f.por_categoria else 1 %}
+    <ul class="barras">
+      {% for cat, v in f.por_categoria.items() %}
+      <li><a><span class="nome">{{ cat }}</span><span class="trilho"><span class="valor-barra" style="width: {{ (100 * v / maior) | round | int }}%"></span></span><span class="num">{{ v | moeda }}</span></a></li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+
+<section class="cartao" id="revisar">
+  <h2>Para revisar <small>{{ itens | length }}</small></h2>
+  {% if itens %}
+  <p class="sutil explica">“Parece já lançado”: o cortex achou um gasto seu parecido. Novos: escolha a categoria e inclua,
+    ou deixe de fora o que não é seu. A categoria que você escolher vira regra para as próximas faturas.</p>
+  {% if f.pendente %}
+  <button class="botao sutil-btn" hx-post="/acao/fatura/{{ f.fatura }}/incluir-pendentes" hx-target="#msg-fatura"
+          hx-confirm="Incluir os {{ f.pendente.itens }} itens novos com a categoria sugerida?">Incluir todos os novos com a categoria sugerida</button>
+  {% endif %}
+  <ul class="lista itens-fatura">{% for it in itens %}{% include "_fatura_item.html" %}{% endfor %}</ul>
+  {% else %}<p class="vazio">Tudo revisado.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}
