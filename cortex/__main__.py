@@ -68,6 +68,7 @@ def main(argv=None) -> int:
     fi = fsub.add_parser("importar")
     fi.add_argument("arquivo")
     fi.add_argument("--simular", action="store_true", help="mostra o resumo sem gravar")
+    fi.add_argument("--senha", help="senha do PDF protegido (não é guardada)")
     fsub.add_parser("listar")
     fsub.add_parser("revisar", help="itens novos e prováveis, com o id curto de cada um")
     for nome in ("incluir", "descartar", "mesmo", "diferente", "desfazer"):

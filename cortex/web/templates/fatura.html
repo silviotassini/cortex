@@ -6,6 +6,7 @@
 <form class="enviar-fatura" hx-post="/acao/fatura/importar" hx-encoding="multipart/form-data" hx-target="#msg-fatura"
       hx-disabled-elt="button" hx-indicator="#msg-fatura">
   <input type="file" name="arquivo" accept="application/pdf" required aria-label="PDF da fatura">
+  <input type="password" name="senha" placeholder="senha do PDF (se tiver)" autocomplete="off" aria-label="Senha do PDF" class="senha-pdf">
   <button class="botao" type="submit">Importar fatura</button>
   {% if faturas | length > 1 %}
   <select aria-label="Outras faturas" onchange="location.href='/fatura?f=' + this.value">

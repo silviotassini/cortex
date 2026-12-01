@@ -20,7 +20,8 @@ from pathlib import Path
 
 BANCO = "itau"
 DATA = re.compile(r"^\d{2}/\d{2}$")
-ITEM = re.compile(r"^(\d{2}/\d{2}) (.+?) (- ?)?([\d.]+,\d{2})$")
+# (o " L" no fim é a marca do "L Total dos lançamentos" que às vezes cai na mesma altura do item)
+ITEM = re.compile(r"^(\d{2}/\d{2}) (.+?) (- ?)?([\d.]+,\d{2})(?: L)?$")
 CARTAO = re.compile(r"^(.+?) \(final (\d{4})\)$")
 TOTAL_CARTAO = re.compile(r"^Lançamentos no cartão \(final (\d{4})\) (- ?)?([\d.]+,\d{2})$")
 IOF_INTER = re.compile(r"^Repasse de IOF em R\$ ([\d.]+,\d{2})$")
@@ -40,14 +41,16 @@ def _num(s: str) -> float:
     return float(s.replace(".", "").replace(",", ".").replace(" ", ""))
 
 
-def _linhas(pdf: Path) -> list[str]:
+def _linhas(pdf: Path, senha: str | None = None) -> list[str]:
     """Linhas do PDF na ordem de leitura: página, coluna da esquerda, coluna da direita."""
     try:
-        xml = subprocess.run(["pdftotext", "-bbox-layout", str(pdf), "-"], capture_output=True, text=True,
-                             check=True).stdout
+        xml = subprocess.run(["pdftotext", *(["-upw", senha] if senha else []), "-bbox-layout", str(pdf), "-"],
+                             capture_output=True, text=True, check=True).stdout
     except FileNotFoundError:
         raise FaturaIlegivel("falta o pdftotext (instale o pacote poppler-utils)") from None
     except subprocess.CalledProcessError as e:
+        if "password" in e.stderr.lower():
+            raise FaturaIlegivel("PDF protegido por senha: " + ("senha incorreta" if senha else "informe a senha")) from None
         raise FaturaIlegivel(f"não consegui ler o PDF: {e.stderr.strip()[:200]}") from None
     xml = re.sub(r"<!DOCTYPE[^>]*>", "", xml).replace('xmlns="http://www.w3.org/1999/xhtml"', "")
     paginas = []
@@ -84,8 +87,8 @@ def _data(ddmm: str, emissao: dt.date) -> str:
     return dt.date(ano, m, d).isoformat()
 
 
-def ler(pdf: Path) -> dict:
-    linhas = _linhas(pdf)
+def ler(pdf: Path, senha: str | None = None) -> dict:
+    linhas = _linhas(pdf, senha)
     texto = "\n".join(linhas)
     if not reconhece(texto):
         raise FaturaIlegivel("não parece uma fatura de cartão Itaú")
@@ -111,8 +114,12 @@ def ler(pdf: Path) -> dict:
         if linha.startswith("Lançamentos: produtos e serviços"):
             secao = "servicos"
             continue
+        if linha.startswith("Outros lançamentos"):  # ex.: encargos do Pix no cartão
+            secao = "outros"
+            continue
+        # (o "Total lançamentos inter." fecha só o bloco de um cartão: pode vir outro cartão depois)
         if linha.startswith(("Limites de crédito", "Encargos cobrados", "Simulação", "Total dos lançamentos",
-                             "L Total dos lançamentos", "Total lançamentos inter")):
+                             "L Total dos lançamentos", "Total de outros lançamentos")):
             secao = None
             continue
         if m := TOTAL_CARTAO.match(linha):

@@ -28,7 +28,7 @@ LEITORES = (itau,)
 PALAVRAS = [  # (regex na descrição, categoria): antes da categoria do banco
     (r"(\bBAR\b|\bPUB\b|CHOPP|BEER|BIER|BOTEC|CHURRASC|BURGU?ER|STEAKS?|GRILL|RESTAURANTE|GASTRO|PARRILLA|CERVEJ)",
      "lazer"),
-    (r"(NETFLIX|SPOTIFY|YOUTUBE|GOOGLE ONE|APPLE\.COM|PARAMOUNT|HOSTGATOR|SMILES CLUB|MELIMAIS|ABACUS|IOF)", "contas"),
+    (r"(NETFLIX|SPOTIFY|YOUTUBE|GOOGLE ONE|APPLE\.COM|PARAMOUNT|HOSTGATOR|SMILES CLUB|MELIMAIS|ABACUS|IOF|ENCARGOS|JUROS|ANUIDADE)", "contas"),
     (r"(ACADEMIA|DROGA|RAIA|HAPVI|FARMAC)", "saude"),
     (r"(POSTO|SHELLBOX|ESTAC|PARK\b|^99\*|UBER)", "transporte"),
     (r"(MERCADOLIVRE|AMAZON|SHOPEE|MAGALU|SHEIN)", "compras"),
@@ -126,26 +126,26 @@ def _conciliar(con, itens: list[dict]) -> None:
             it.update(situacao="pendente")
 
 
-def ler(pdf: Path) -> dict:
+def ler(pdf: Path, senha: str | None = None) -> dict:
     erros = []
     for leitor in LEITORES:
         try:
-            return leitor.ler(pdf)
+            return leitor.ler(pdf, senha)
         except itau.FaturaIlegivel as e:
             erros.append(f"{leitor.BANCO}: {e}")
     raise FaturaInvalida("; ".join(erros))
 
 
-def importar(con, pdf: Path, simular: bool = False) -> dict:
+def importar(con, pdf: Path, simular: bool = False, senha: str | None = None) -> dict:
     """Lê a fatura, concilia e grava (itens pendentes esperam confirmação). Faz commit, ou desfaz
-    tudo com `simular`."""
+    tudo com `simular`. `senha`: do PDF protegido (usada só na leitura, não é guardada)."""
     if not FATURA_CARTOES:
         raise FaturaInvalida('configure os seus cartões no cortex.toml: [fatura] cartoes = ["1234", …]')
     h = hashlib.sha256(Path(pdf).read_bytes()).hexdigest()
     ja = con.execute("SELECT id, vencimento FROM faturas WHERE arquivo_hash = ?", (h,)).fetchone()
     if ja:
         raise FaturaInvalida(f"esta fatura já foi importada (vencimento {ja['vencimento']})")
-    dados = ler(Path(pdf))
+    dados = ler(Path(pdf), senha)
     if con.execute("SELECT 1 FROM faturas WHERE banco = ? AND vencimento = ?",
                    (dados["banco"], dados["vencimento"])).fetchone():
         raise FaturaInvalida(f"já há uma fatura {dados['banco']} com vencimento {dados['vencimento']}")
@@ -279,7 +279,7 @@ def cli(con, args) -> int:
 
     try:
         if args.acao == "importar":
-            return sai(importar(con, Path(args.arquivo).expanduser(), simular=args.simular))
+            return sai(importar(con, Path(args.arquivo).expanduser(), simular=args.simular, senha=args.senha))
         if args.acao == "listar":
             return sai(faturas(con))
         if args.acao == "revisar":

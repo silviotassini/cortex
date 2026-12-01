@@ -395,7 +395,7 @@ async def acao_fatura_importar(request: Request):
         tmp.write(await arquivo.read())
         tmp.flush()
         try:
-            r = F.importar(con(), Path(tmp.name))
+            r = F.importar(con(), Path(tmp.name), senha=(form.get("senha") or "").strip() or None)
         except (F.FaturaInvalida, ValueError) as e:
             return HTMLResponse(f'<span class="erro-texto">{html.escape(str(e))[:300]}</span>')
     return HTMLResponse("", headers={"HX-Redirect": f"/fatura?f={r['fatura']}"})

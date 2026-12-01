@@ -350,6 +350,7 @@ details.tabela th, details.tabela td { border-bottom: 1px solid var(--linha); pa
 .enviar-fatura { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
 .enviar-fatura input[type=file] { font-size: 0.85rem; max-width: 100%; }
 .enviar-fatura select { width: auto; }
+.senha-pdf { font: inherit; font-size: 0.85rem; color: var(--texto); background: var(--superficie); border: 1px solid var(--linha); border-radius: 8px; padding: 0.3rem 0.5rem; width: 11rem; }
 .resumo-fatura { margin: 0 0 0.6rem; }
 .itens-fatura li { align-items: flex-start; flex-wrap: wrap; }
 .itens-fatura .corpo-item { flex: 1 1 14rem; min-width: 0; }
