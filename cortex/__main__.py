@@ -10,6 +10,9 @@
   cortex validar                                               # = python -m cortex.schema
   cortex backup [--manter 14]                                  # cópia do banco em <dados>/backups
   cortex config                                                # configuração em uso e de onde veio
+  cortex init [--sem-vault | --vault CAMINHO] [--google]       # configura do zero (pergunta o que faltar)
+  cortex google login [--credenciais ARQ] [--substituir]       # autoriza Agenda e Tarefas (OAuth)
+  cortex exportar [--pasta DIR] [--sem-markdown] [--git]       # JSONL + markdown, contra o aprisionamento
 """
 
 from __future__ import annotations
@@ -44,6 +47,24 @@ def main(argv=None) -> int:
     bk = sub.add_parser("backup")
     bk.add_argument("--manter", type=int, help="quantas cópias manter (padrão: backup.manter do toml, 14)")
     sub.add_parser("config")
+    it = sub.add_parser("init", help="cria ~/.config/cortex/cortex.toml e o banco")
+    it.add_argument("--vault", help="caminho do vault do Obsidian")
+    it.add_argument("--sem-vault", action="store_true", help="não usa Obsidian: o texto livre fica no banco")
+    it.add_argument("--google", action=argparse.BooleanOptionalAction, default=None,
+                    help="liga/desliga a cópia da Agenda e Tarefas")
+    it.add_argument("--fuso")
+    it.add_argument("--substituir", action="store_true", help="refaz a configuração (guarda a anterior)")
+    it.add_argument("--sim", action="store_true", help="não pergunta nada: usa as opções e os padrões")
+    gg = sub.add_parser("google")
+    gsub = gg.add_subparsers(dest="acao", required=True)
+    gl = gsub.add_parser("login", help="autoriza o acesso à Agenda e às Tarefas e grava o token")
+    gl.add_argument("--credenciais", help="JSON do cliente OAuth (padrão: google.credenciais do toml)")
+    gl.add_argument("--token", help="onde gravar o token (padrão: google.token do toml)")
+    gl.add_argument("--substituir", action="store_true")
+    ex = sub.add_parser("exportar", help="exporta tudo em JSONL e markdown")
+    ex.add_argument("--pasta", help="destino (padrão: <dados>/exportacao)")
+    ex.add_argument("--sem-markdown", action="store_true")
+    ex.add_argument("--git", action="store_true", help="faz da pasta um repositório e commita cada exportação")
     sub.add_parser("conectores")
     args = p.parse_args(argv)
 
@@ -59,6 +80,14 @@ def main(argv=None) -> int:
         from .schema import main as validar
         return validar()
 
+    if args.cmd == "init":
+        from .inicio import init
+        return init(vault=args.vault, sem_vault=args.sem_vault, google=args.google, fuso=args.fuso,
+                    substituir=args.substituir, sim=args.sim)
+    if args.cmd == "google":
+        from .inicio import google_login
+        return google_login(args.credenciais, args.token, args.substituir)
+
     if args.cmd == "config":
         from . import config as c
         print(json.dumps({
@@ -67,7 +96,7 @@ def main(argv=None) -> int:
             "fuso": c.FUSO_NOME, "banco": str(c.DB_PATH), "vault": str(c.VAULT),
             "pastas_vault": {"diario": c.PASTA_DIARIO, "entretenimento": c.PASTA_ENTRETENIMENTO,
                              "projetos": c.PASTA_PROJETOS, "templates": c.PASTA_TEMPLATES},
-            "google_token": str(c.GOOGLE_TOKEN), "google_dias": [c.GOOGLE_DIAS_ANTES, c.GOOGLE_DIAS_DEPOIS],
+            "google_token": str(c.GOOGLE_TOKEN), "google_credenciais": str(c.GOOGLE_CREDENCIAIS), "google_dias": [c.GOOGLE_DIAS_ANTES, c.GOOGLE_DIAS_DEPOIS],
             "backup": {"pasta": str(c.BACKUP_PASTA), "manter": c.BACKUP_MANTER},
             "embed": [c.EMBED_URL, c.EMBED_MODEL], "llm": [c.LLM_URL, c.LLM_MODEL],
         }, ensure_ascii=False, indent=2))
@@ -86,6 +115,15 @@ def main(argv=None) -> int:
         con = db.conectar(db.copia_temporaria())  # nem a migração do banco é gravada
     else:
         con = db.conectar()
+    if args.cmd == "exportar":
+        from pathlib import Path
+
+        from .config import DADOS
+        from .exportar import exportar
+        r = exportar(con, Path(args.pasta) if args.pasta else DADOS / "exportacao",
+                     markdown=not args.sem_markdown, git=args.git)
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+        return 0
     if args.cmd == "backup":
         from .config import BACKUP_MANTER, BACKUP_PASTA
         manter = BACKUP_MANTER if args.manter is None else args.manter

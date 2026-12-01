@@ -21,7 +21,8 @@ templates = "99-Templates"                # precisa ter log_diario.md; não entr
 
 [google]
 # ativo = "auto"                          # disponível se o token existir
-token = "~/.config/cortex/google-token.json"   # OAuth com escopos calendar + tasks
+token = "~/.config/cortex/google-token.json"   # OAuth com escopos calendar + tasks (gerado por `cortex google login`)
+credenciais = "~/.config/cortex/google-credenciais.json"   # cliente OAuth "App para computador" (só para o login)
 dias_antes = 30                           # janela da agenda copiada
 dias_depois = 60
 

@@ -188,6 +188,12 @@ def dias_registrados(con, d0: str = "0000-00-00", d1: str = "9999-12-31",
                              f"ORDER BY data, rowid", (d0, d1)):
             if r["data"] in dias:
                 dias[r["data"]][1].setdefault(chave(r), []).append(item(r))
+    sem_arquivo = [d for d, (origem, _) in dias.items() if origem is None]
+    if sem_arquivo:  # sem vault: o diário do dia pode ser uma nota criada no cortex
+        notas = dict(con.execute(
+            f"SELECT data, caminho FROM notas WHERE tipo = 'diario' AND data IN ({','.join('?' * len(sem_arquivo))}) "
+            f"ORDER BY fonte DESC", sem_arquivo).fetchall()[::-1])
+        dias.update({d: (notas.get(d), dias[d][1]) for d in sem_arquivo})
     return [(d, origem, m) for d, (origem, m) in dias.items()]
 
 
@@ -207,7 +213,7 @@ def ler_nota(con, ref: str) -> dict:
                 break
     if not r:
         return {"erro": f"nota não encontrada: {ref}"}
-    texto = (VAULT / r["caminho"]).read_text(encoding="utf-8")
+    texto = r["corpo"] if r["fonte"] == "cortex" else (VAULT / r["caminho"]).read_text(encoding="utf-8")
     return {"nota": r["caminho"], "titulo": r["titulo"], "tipo": r["tipo"], "data": r["data"],
             "frontmatter": json.loads(r["fm"]), "links": json.loads(r["links"]), "conteudo": texto}
 
@@ -233,6 +239,12 @@ def diario(con, de: str | None = None, ate: str | None = None) -> dict:
             "ideias_e_pendencias": _secao(r["corpo"], "Ideias e pendências"),
             "metricas": metricas_de.get(r["data"], {}),
         })
+    com_nota = {d["data"] for d in dias}
+    for data, m in metricas_de.items():  # métricas sem texto do dia (ex.: sem vault, só pelo cortex.diario)
+        if data not in com_nota:
+            dias.append({"data": data, "nota": None, "resumo": [], "acontecimentos": [], "evolucao": [],
+                         "ideias_e_pendencias": [], "metricas": m})
+    dias.sort(key=lambda d: d["data"])
     return {"de": d0, "ate": d1, "dias": dias}
 
 
@@ -247,7 +259,7 @@ def midia(con, tipo: str | None = None, status: str | None = None) -> dict:
         campos = {**json.loads(r["extra"] or "{}"), **{k: r[k] for k in r.keys()}}
         campos["nota"] = _inteiro(campos["nota"])
         itens.append({k: v for k, v in {
-            "titulo": r["titulo"], "tipo": r["tipo"], "status": r["status"], "nota_arquivo": r["origem"],
+            "id": r["id"], "titulo": r["titulo"], "tipo": r["tipo"], "status": r["status"], "nota_arquivo": r["origem"],
             **{c: campos.get(c) for c in ("titulo_original", "ano", "genero", "inicio", "fim", "nota", "nota_critica",
                                           "plataforma", "autor", "diretor", "temporada", "episodio",
                                           "total_episodios", "progresso")},

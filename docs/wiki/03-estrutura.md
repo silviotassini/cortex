@@ -10,6 +10,9 @@ cortex/
 │   ├── vault.py               ler/gravar notas (ruamel.yaml), normalizar títulos
 │   ├── schema.py              schema canônico + validador (`python -m cortex.schema`)
 │   ├── diario.py              grava métricas do diário no banco e na nota do dia (`python -m cortex.diario`)
+│   ├── notas.py               notas de texto livre criadas no cortex (fonte = 'cortex', sem vault)
+│   ├── inicio.py              `cortex init` e `cortex google login`
+│   ├── exportar.py            `cortex exportar`: JSONL + markdown (vault pronto) + git
 │   ├── db.py                  esquema SQLite, conexão, migrações versionadas, backup
 │   ├── embed.py               cliente de embeddings (OpenAI-compatível; Nemotron na DGX02 via ~/.config/cortex/env)
 │   ├── indexar.py             camada de busca: trechos, FTS, vetores e eventos derivados de `notas`
@@ -25,7 +28,7 @@ cortex/
 │       ├── app.py             rotas FastAPI, filtros de data, proteção de escrita
 │       ├── v2.py              dados de Métricas, Pendências, ações sobre mídia e conflitos
 │       ├── templates/         base, hoje, linha, estante, busca, nota, metricas, pendencias,
-│       │                      e parciais (_tarefa, _obra, _conflito, _resultados, _linha_dias)
+│       │                      e parciais (_tarefa, _obra, _conflito, _resultados, _linha_dias), nota_form
 │       └── static/            style.css, htmx.min.js, icone.svg, icone-192/512.png
 ├── deploy/
 │   ├── instalar.sh            instala timer + web app no systemd --user

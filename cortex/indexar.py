@@ -23,7 +23,7 @@ CAMPOS_TEXTO = {  # campos do frontmatter que viram um trecho pesquisável "Fich
     "prioridade", "prazo", "repo",
 }
 COLUNAS_NOTA = ("caminho", "pasta", "tipo", "titulo", "data", "status", "fm", "corpo", "links",
-                "hash", "mtime", "criado")
+                "hash", "mtime", "criado", "fonte")
 
 
 def ficha(tipo: str | None, titulo: str, fm: dict) -> str | None:
@@ -111,6 +111,7 @@ def gravar_nota(con, nota: dict) -> tuple[int, bool]:
     fm = nota["fm"]
     valores = {k: nota.get(k) for k in COLUNAS_NOTA}
     valores["fm"] = json.dumps(fm, ensure_ascii=False)
+    valores["fonte"] = valores["fonte"] or "vault"  # vault | cortex (criada na web, F5)
     r = con.execute("SELECT id FROM notas WHERE caminho = ?", (valores["caminho"],)).fetchone()
     if r:
         nota_id = r[0]

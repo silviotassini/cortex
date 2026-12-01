@@ -333,3 +333,17 @@ details.tabela th, details.tabela td { border-bottom: 1px solid var(--linha); pa
 }
 @media (hover: none) { .botao, .check { min-height: 36px; } .check { min-height: 22px; } }
 .acoes-conflito { margin: 0.4rem 0 0; }
+.atalhos-nota { margin: -0.6rem 0 1rem; font-size: 0.9rem; }
+.form-nota { display: grid; gap: 0.9rem; max-width: 760px; }
+.form-nota label { display: grid; gap: 0.3rem; color: var(--sutil); font-size: 0.9rem; }
+.form-nota input[type=text], .form-nota input[type=date], .form-nota textarea {
+  font: inherit; color: var(--texto); background: var(--superficie); border: 1px solid var(--linha);
+  border-radius: 10px; padding: 0.5rem 0.75rem; width: 100%; box-sizing: border-box; }
+.form-nota textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9rem; line-height: 1.5; resize: vertical; }
+.form-nota input:focus, .form-nota textarea:focus { outline: 2px solid var(--acento); outline-offset: -1px; }
+.linha-form { display: flex; gap: 0.8rem; flex-wrap: wrap; }
+.linha-form label { flex: 1 1 10rem; }
+.acoes-form { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+.acoes-form a.botao { text-decoration: none; display: inline-flex; align-items: center; }
+.botao.perigo { color: var(--alerta); margin-left: auto; }
+@media (max-width: 640px) { .form-nota input, .form-nota textarea { font-size: 16px; } }

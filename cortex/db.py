@@ -189,7 +189,13 @@ def _m003_dono_banco(con) -> None:
         con.execute(comando)
 
 
-MIGRACOES = [_m001_base, _m002_entidades, _m003_dono_banco]
+def _m004_fonte_notas(con) -> None:
+    # F5: notas de texto livre criadas no próprio cortex (sem vault) convivem com as do vault.
+    con.execute("ALTER TABLE notas ADD COLUMN fonte TEXT NOT NULL DEFAULT 'vault'")
+    con.execute("CREATE INDEX notas_fonte ON notas(fonte)")
+
+
+MIGRACOES = [_m001_base, _m002_entidades, _m003_dono_banco, _m004_fonte_notas]
 
 
 class BancoMaisNovo(RuntimeError):

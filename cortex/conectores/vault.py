@@ -122,7 +122,8 @@ class _Rodada:
     def __init__(self, con, forcar: bool, simular: bool):
         self.con, self.forcar, self.simular = con, forcar, simular
         self.refazer = forcar or db.meta_get(con, "entidades_vault") != VERSAO_ENTIDADES
-        self.notas = {r["caminho"]: (r["id"], r["hash"]) for r in con.execute("SELECT id, caminho, hash FROM notas")}
+        self.notas = {r["caminho"]: (r["id"], r["hash"]) for r in con.execute(
+            "SELECT id, caminho, hash FROM notas WHERE fonte = 'vault'")}
         self.com_vinculo = {r[0] for r in con.execute("SELECT DISTINCT origem FROM vinculos WHERE fonte = ?", (NOME,))}
         self.vistos: set[str] = set()
         self.novas = self.alteradas = 0
@@ -224,8 +225,6 @@ def importar(con, forcar: bool = False, simular: bool = False) -> dict:
     """Sincroniza o vault com o banco: notas novas/alteradas (por hash), diário nas duas direções,
     mídias e projetos do vault para o banco, e remove o que sumiu. Faz commit (ou, com `simular`,
     desfaz tudo e não grava nenhum arquivo)."""
-    # Por enquanto toda nota do banco veio do vault; quando houver outras fontes (F5),
-    # filtrar por fonte aqui para não remover notas criadas fora dele.
     _abrir_transacao(con)
     try:
         r = _Rodada(con, forcar, simular)

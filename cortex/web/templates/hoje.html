@@ -2,6 +2,7 @@
 {% block titulo %}Hoje · cortex{% endblock %}
 {% block conteudo %}
 <h1 class="dia">{{ h | data_longa }}</h1>
+<p class="atalhos-nota"><a href="/notas/nova">+ nota</a>{% if not dia_texto %} · <a href="/notas/nova?tipo=diario">+ diário de hoje</a>{% endif %}</p>
 
 <div class="grade-hoje">
   <section class="cartao">
@@ -34,7 +35,7 @@
 
   <section class="cartao largo">
     <h2>Diário de hoje
-      {% if dia %}<a class="acao" href="{{ dia.nota | link_nota }}">abrir</a>{% endif %}</h2>
+      {% if dia and dia.nota %}<a class="acao" href="{{ dia.nota | link_nota }}">abrir</a>{% endif %}</h2>
     {% if dia %}
       {% if dia.resumo %}<p class="resumo">{{ dia.resumo[0] }}</p>{% endif %}
       {% if chips %}<div class="chips">{% for ch in chips %}<span class="chip">{{ ch }}</span>{% endfor %}</div>{% endif %}

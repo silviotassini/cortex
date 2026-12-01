@@ -55,6 +55,14 @@ uv run cortex atualizar --forcar                   # se mudou o indexador/trecho
   depois em JSON). Ex.: `SELECT * FROM mudancas WHERE entidade = 'gastos' ORDER BY id DESC LIMIT 20`.
 - Nota do diário com frontmatter ilegível: o `atualizar` avisa e não mexe nos registros daquele
   dia; o `cortex.diario` devolve erro até a nota ser corrigida.
+- `notas.fonte`: `vault` (importada) ou `cortex` (criada na web, caminho `@cortex/...`; F5). O
+  conector do vault só remove notas `vault`. Notas do cortex com tipo `diario` e data fazem o papel
+  do diário do dia (eventos, resumo, links dos gráficos).
+- Sem vault, citar uma obra desconhecida (`cortex.diario filme/serie/leitura`) cria o registro dela
+  em `midias`; com vault, continua o aviso "sem nota" (quem cria a nota é o Hermes).
+- `cortex exportar [--git]`: `dados/*.jsonl` (entidades vivas, notas, Google, `mudancas`, `conflitos`)
+  e `markdown/` no formato de vault (as pastas do `cortex.toml`). Ida e volta testada: usar esse
+  `markdown/` como vault de um banco novo reproduz métricas, mídias, projetos e diários.
 - `cortex atualizar --simular [--diff]`: roda numa cópia temporária do banco e não grava no vault;
   mostra quais arquivos seriam reescritos.
 - Mudou o mapeamento frontmatter → entidades (`conectores/vault.py`)? Suba `VERSAO_ENTIDADES`:

@@ -17,7 +17,8 @@
   <h2>{{ ROTULO_STATUS.get(st, st) }} <small>{{ itens | length }}</small></h2>
   <div class="estante">
     {% for o in itens %}
-    <a class="obra tipo-{{ o.tipo }}" href="{{ o.nota_arquivo | link_nota }}">
+    {% set tag = 'a' if o.nota_arquivo else 'div' %}
+    <{{ tag }} class="obra tipo-{{ o.tipo }}"{% if o.nota_arquivo %} href="{{ o.nota_arquivo | link_nota }}"{% endif %}>
       <div class="capa"><span>{{ ICONES[o.tipo] }}</span><strong>{{ o.titulo }}</strong></div>
       <div class="info">
         {% set partes = ([o.ano] if o.ano else []) + ([o.genero | join(', ')] if o.genero else []) %}
@@ -33,7 +34,7 @@
         {% elif o.plataforma %}<div class="meta">{{ o.plataforma }}</div>{% endif %}
         {% if o.nota %}<div class="nota">★ {{ o.nota }}</div>{% endif %}
       </div>
-    </a>
+    </{{ tag }}>
     {% endfor %}
   </div>
 </section>

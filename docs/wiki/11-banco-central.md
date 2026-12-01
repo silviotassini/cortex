@@ -203,11 +203,18 @@ Cada fase deixa o sistema funcionando e pode virar um commit independente.
 - Limites: o cortex não cria nem apaga notas de obra/projeto (registro apagado no banco com a nota
   ainda lá volta a valer); criar registros sem nota fica para a F5.
 
-**F5 · Modo sem vault**
+**F5 · Modo sem vault** — ✅ feita em 30/11/2026
 - `cortex init` (cria config e banco, pergunta quais conectores ligar), `cortex google login`.
 - Notas de texto livre criadas pela web e guardadas em `notas` com `fonte = 'cortex'`.
 - `cortex exportar` → JSONL por entidade + markdown (opcional, num repositório git). É a saída
   contra o aprisionamento e serve de backup legível.
+- Feito: migração 4 (`notas.fonte`); `notas.py` + web (`/notas/nova`, `/editar/...`, "+ nota" e
+  "+ diário de hoje" na tela Hoje); `inicio.py` (`init` lê a pasta do diário do
+  `.obsidian/daily-notes.json`; `google login` com `InstalledAppFlow`, recusa sobrescrever token);
+  `exportar.py`. Sem vault: obra citada e desconhecida nasce em `midias`; `diario()` mostra dias só
+  com métricas; links de dia caem no diário do cortex ou na linha do tempo; ações de obra usam o
+  id (não o arquivo). Diferenças no modo com vault: "+ nota" em Hoje e `id` nas saídas de `midia`.
+  Não testado de ponta a ponta: a troca de código do `google login` (precisa do navegador).
 
 **F6 · Distribuição** (opcional): pacote instalável, README para terceiros, app OAuth do Google.
 Em modo de teste, o Google limita o app a 100 usuários cadastrados à mão; acima disso é preciso

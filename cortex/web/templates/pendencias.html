@@ -51,7 +51,7 @@
     {% if pend.sem_nota %}
     <ul class="lista">
       {% for o in pend.sem_nota[:12] %}
-      <li><span class="icone">{{ ICONES[o.tipo] }}</span><span><a href="{{ o.nota_arquivo | link_nota }}">{{ o.titulo }}</a>
+      <li><span class="icone">{{ ICONES[o.tipo] }}</span><span>{% if o.nota_arquivo %}<a href="{{ o.nota_arquivo | link_nota }}">{{ o.titulo }}</a>{% else %}{{ o.titulo }}{% endif %}
         {% if o.fim %}<small class="sutil"> · {{ o.fim | data_curta }}</small>{% endif %}</span></li>
       {% endfor %}
     </ul>

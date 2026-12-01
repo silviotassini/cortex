@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}{{ 'Nova nota' if nova else 'Editar · ' ~ n.titulo }} · cortex{% endblock %}
+{% block conteudo %}
+<h1>{{ 'Nova nota' if nova else 'Editar nota' }}</h1>
+<form class="form-nota" hx-post="/acao/nota" hx-target="#erro-nota" hx-disabled-elt="button">
+  {% if not nova %}<input type="hidden" name="caminho" value="{{ n.caminho }}">{% endif %}
+  <label>Título <input type="text" name="titulo" value="{{ n.titulo }}" {{ 'autofocus' if nova and n.tipo != 'diario' }}
+         placeholder="{{ 'opcional: o padrão é a data' if n.tipo == 'diario' else '' }}"></label>
+  <div class="linha-form">
+    <label>Tipo
+      <select name="tipo">
+        {% for v, r in [('', 'Nota'), ('diario', 'Diário')] %}
+        <option value="{{ v }}" {% if n.tipo == v %}selected{% endif %}>{{ r }}</option>
+        {% endfor %}
+      </select></label>
+    <label>Data <input type="date" name="data" value="{{ n.data }}"></label>
+  </div>
+  <label>Texto (Markdown; [[links]] para outras notas)
+    <textarea name="corpo" rows="18" {{ 'autofocus' if n.tipo == 'diario' }}>{{ n.corpo }}</textarea></label>
+  <p class="sutil explica">No diário, cada seção é uma lista (<code>- texto</code>); em “## Acontecimentos”, linhas
+    <code>- 14:30 — texto</code> entram na linha do tempo.</p>
+  <div id="erro-nota" role="alert"></div>
+  <div class="acoes-form">
+    <button class="botao" type="submit">Salvar</button>
+    <a class="botao sutil-btn" href="{{ '/' if nova else (n.caminho | link_nota) }}">Cancelar</a>
+    {% if not nova %}
+    <button class="botao sutil-btn perigo" type="button" hx-post="/acao/nota" hx-target="#erro-nota"
+            hx-vals='{"caminho": "{{ n.caminho }}", "apagar": "1"}' hx-confirm="Apagar esta nota?">Apagar</button>
+    {% endif %}
+  </div>
+</form>
+{% endblock %}

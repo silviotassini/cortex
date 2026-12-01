@@ -242,6 +242,10 @@ def _executar(con, a, data: dt.date, origem: str) -> dict:
         tipo = {"leitura": "livro"}.get(a.cmd, a.cmd)
         nome = a.livro if a.cmd == "leitura" else a.titulo
         obra = achar_midia(con, nome, tipo)
+        if obra is None and not vault:  # sem vault não há nota para criar: a obra nasce no banco
+            novo = E.inserir(con, "midias", {"tipo": tipo, "titulo": nome_da_obra(nome)}, origem)
+            obra = con.execute("SELECT m.*, NULL AS origem FROM midias m WHERE id = ?", (novo,)).fetchone()
+            r["midia_criada"] = True
         titulo = nome_da_obra_registro(obra) if obra else nome_da_obra(nome)
         _dia(con, d, origem)
         atual = _consumo(con, d, tipo, titulo)

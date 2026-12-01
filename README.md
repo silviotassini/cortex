@@ -1,7 +1,9 @@
 # cortex
 
-Segundo cérebro do Silvio: o vault Obsidian (`~/Documentos/obsidian`) é a fonte da verdade;
-o cortex padroniza, indexa e expõe esses dados para o Hermes (MCP) e para uma web app leve.
+Segundo cérebro: métricas do dia (sono, humor, treinos, gastos, leituras, filmes, séries), obras,
+projetos e notas num banco SQLite, com busca híbrida, uma web app leve e um servidor MCP para agentes.
+O vault do Obsidian e o Google (Agenda e Tarefas) são conectores opcionais: com vault, as métricas
+são sincronizadas com o frontmatter nas duas direções; sem vault, o texto livre fica no próprio banco.
 
 Documentação completa: **[docs/wiki](docs/wiki/README.md)**.
 
@@ -13,6 +15,18 @@ Documentação completa: **[docs/wiki](docs/wiki/README.md)**.
 - [x] Fase 3 — web app (Hoje, Linha do tempo, Estante, Busca, leitura de notas)
 - [x] v2 da web — Métricas (gráficos), Pendências, ações (concluir tarefa no Google, +1 episódio, progresso/terminei), uso no celular (barra de abas, instalável como app)
 - [ ] Fase 4 — rotinas do agente (resumo semanal, enriquecimento TMDB/OpenLibrary)
+
+## Começar do zero
+
+```bash
+uv sync
+uv run cortex init                 # pergunta fuso, vault (ou nenhum) e Google; cria config e banco
+uv run cortex google login         # opcional: autoriza Agenda e Tarefas (instruções se faltar a credencial)
+uv run cortex atualizar
+uv run cortex web                  # http://127.0.0.1:8765 — "+ nota" e "+ diário de hoje" na tela Hoje
+uv run python -m cortex.diario gasto 25 "Almoço" --categoria alimentacao
+uv run cortex exportar --git       # tudo em JSONL + markdown (um vault Obsidian pronto), com histórico
+```
 
 ## Uso
 

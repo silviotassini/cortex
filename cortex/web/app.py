@@ -75,8 +75,9 @@ def hora_evento(e: dict) -> str:
     return str(e.get("inicio", ""))[11:16]
 
 
-def link_nota(caminho: str) -> str:
-    return "/nota/" + urllib.parse.quote(caminho)
+def link_nota(caminho: str | None) -> str:
+    # Sem nota (registro feito sem vault e sem diário escrito no cortex): a linha do tempo.
+    return "/nota/" + urllib.parse.quote(caminho) if caminho else "/linha"
 
 
 tpl.env.filters.update(data_longa=data_longa, data_curta=data_curta, relativo=relativo,
@@ -183,7 +184,9 @@ def hoje(request: Request):
     ativos = c.projetos(cn, "ativo")["itens"]
     return render(request, "hoje.html", h=h.isoformat(), eventos=eventos, tarefas=tarefas, dia=dia,
                   chips=metricas_do_dia(dia["metricas"]) if dia else [], andamento=andamento,
-                  projetos=ativos, neste_dia=neste_dia(cn), sinc=c._quando(cn, "google_em"))
+                  projetos=ativos, neste_dia=neste_dia(cn), sinc=c._quando(cn, "google_em"),
+                  dia_texto=cn.execute("SELECT 1 FROM notas WHERE tipo = 'diario' AND data = ?",
+                                       (h.isoformat(),)).fetchone() is not None)
 
 
 # ---------------------------------------------------------------- Linha do tempo
@@ -311,17 +314,59 @@ def nota(request: Request, caminho: str):
     r = cn.execute("SELECT * FROM notas WHERE caminho = ?", (caminho,)).fetchone()  # só o que está no índice
     if not r:
         return HTMLResponse("<p>Nota não encontrada.</p>", status_code=404)
-    texto = (VAULT / r["caminho"]).read_text(encoding="utf-8")
+    do_cortex = r["fonte"] == "cortex"
+    texto = r["corpo"] or "" if do_cortex else (VAULT / r["caminho"]).read_text(encoding="utf-8")
     fm = json.loads(r["fm"])
     citado_por = [dict(x) for x in cn.execute(
         "SELECT caminho, titulo, tipo, data FROM notas WHERE links LIKE ? AND caminho != ? ORDER BY data DESC LIMIT 30",
         (f'%"{r["caminho"].rsplit("/", 1)[-1][:-3]}"%', r["caminho"]))]
-    obsidian = "obsidian://open?" + urllib.parse.urlencode({"vault": VAULT.name, "file": r["caminho"][:-3]},
-                                                           quote_via=urllib.parse.quote)
+    obsidian = None if do_cortex else "obsidian://open?" + urllib.parse.urlencode(
+        {"vault": VAULT.name, "file": r["caminho"][:-3]}, quote_via=urllib.parse.quote)
     props = {k: (", ".join(map(str, v)) if isinstance(v, list) and all(not isinstance(x, dict) for x in v) else v)
              for k, v in fm.items() if v not in (None, "", []) and k not in ("titulo", "tags")}
     return render(request, "nota.html", n=dict(r), html_nota=renderizar_markdown(cn, texto), props=props,
                   citado_por=citado_por, obsidian=obsidian)
+
+
+# ---------------------------------------------------------------- Notas criadas no cortex (F5)
+
+@app.get("/notas/nova", response_class=HTMLResponse)
+def nota_nova(request: Request, tipo: str = "", data: str = ""):
+    if tipo == "diario" and not data:
+        data = c.hoje().isoformat()
+    return render(request, "nota_form.html", n={"titulo": "", "corpo": "", "tipo": tipo, "data": data}, nova=True)
+
+
+@app.get("/editar/{caminho:path}", response_class=HTMLResponse)
+def nota_editar(request: Request, caminho: str):
+    from .. import notas
+    r = notas.ler(con(), caminho)
+    if not r:
+        return HTMLResponse("<p>Só notas criadas no cortex podem ser editadas aqui.</p>", status_code=404)
+    fm = json.loads(r["fm"] or "{}")
+    return render(request, "nota_form.html", nova=False,
+                  n={"caminho": caminho, "titulo": r["titulo"], "corpo": r["corpo"], "tipo": r["tipo"] or "",
+                     "data": fm.get("data") or ""})
+
+
+@app.post("/acao/nota", response_class=HTMLResponse)
+def acao_nota(request: Request, titulo: str = Form(""), corpo: str = Form(""), tipo: str = Form(""),
+              data: str = Form(""), caminho: str = Form(""), apagar: str = Form("")):
+    from .. import notas
+    cn = con()
+    try:
+        if apagar and caminho:
+            notas.apagar(cn, caminho)
+            destino = "/"
+        elif caminho:
+            destino = link_nota(notas.editar(cn, caminho, titulo, corpo, tipo, data)["caminho"])
+        else:
+            destino = link_nota(notas.criar(cn, titulo, corpo, tipo, data)["caminho"])
+        cn.commit()
+    except notas.NotaInvalida as e:
+        cn.rollback()
+        return HTMLResponse(f'<p class="erro-texto">{html.escape(str(e))}</p>')
+    return HTMLResponse("", headers={"HX-Redirect": destino})
 
 
 # ---------------------------------------------------------------- Métricas e Pendências (v2)
@@ -376,17 +421,17 @@ def acao_conflito(request: Request, conflito_id: int, escolha: str = Form(...)):
 
 
 @app.post("/acao/midia", response_class=HTMLResponse)
-def acao_midia(request: Request, caminho: str = Form(...), acao: str = Form(...), valor: str = Form("")):
+def acao_midia(request: Request, obra: str = Form(...), acao: str = Form(...), valor: str = Form("")):
     cn = con()
     erro = None
     try:
-        v2.acao_midia(cn, caminho, acao, valor)
+        v2.acao_midia(cn, obra, acao, valor)
     except (v2.AcaoInvalida, ValueError, KeyError) as e:
         erro = str(e)
-    obra = next((o for o in c.midia(cn)["itens"] if o["nota_arquivo"] == caminho), None)
-    if not obra:
+    item = next((o for o in c.midia(cn)["itens"] if o["id"] == obra), None)
+    if not item:
         return HTMLResponse('<li class="erro">Obra não encontrada.</li>')
-    return render(request, "_obra.html", o=obra, erro=erro, feito=None if erro else acao)
+    return render(request, "_obra.html", o=item, erro=erro, feito=None if erro else acao)
 
 
 @app.get("/manifest.webmanifest")

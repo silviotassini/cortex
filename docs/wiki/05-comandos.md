@@ -19,6 +19,9 @@ uv run cortex perguntar "o que achei dos filmes de ficção científica?"   # GL
 uv run cortex validar                   # = python -m cortex.schema
 uv run cortex backup                    # cópia do banco em ~/.local/share/cortex/backups (rotação)
 uv run cortex config                    # configuração em uso (toml, env, padrões)
+uv run cortex init [--sem-vault | --vault CAMINHO] [--google] [--sim]   # configura do zero
+uv run cortex google login [--credenciais ARQ] [--substituir]          # gera o token OAuth (navegador)
+uv run cortex exportar [--pasta DIR] [--sem-markdown] [--git]          # JSONL + markdown, contra o aprisionamento
 uv run cortex web                       # web app em 127.0.0.1:8765 (o systemd já faz isso)
 uv run cortex mcp                       # servidor MCP stdio (o Hermes inicia sozinho)
 ```

@@ -284,7 +284,7 @@ def pendencias(cn) -> dict:
         ultima[c.normalizar(r["titulo"])] = r["data"]
     paradas = []
     for o in c.midia(cn, status="em_andamento")["itens"]:
-        chave = c.normalizar(o["nota_arquivo"].rsplit("/", 1)[-1][:-3])
+        chave = c.normalizar(o["nota_arquivo"].rsplit("/", 1)[-1][:-3] if o.get("nota_arquivo") else o["titulo"])
         visto = max(filter(None, [ultima.get(chave), str(o.get("inicio") or "") or None]), default=None)
         if not visto or (h - dt.date.fromisoformat(visto[:10])).days >= 21:
             paradas.append({**o, "visto": visto})
@@ -329,16 +329,16 @@ def _rodar_diario(cn, args: list[str]) -> dict:
     return r
 
 
-def acao_midia(cn, caminho: str, acao: str, valor: str = "") -> dict:
+def acao_midia(cn, obra_id: str, acao: str, valor: str = "") -> dict:
     """Avança episódio, registra progresso ou marca como terminado — sempre pelo cortex.diario,
     que grava o consumo e a obra no banco e os reflete no diário de hoje e na nota da obra."""
-    r = cn.execute("SELECT m.tipo, m.extra FROM midias m JOIN vinculos v ON v.fonte = 'vault' "
-                   "AND v.entidade = 'midias' AND v.entidade_id = m.id WHERE v.origem = ? AND m.apagado IS NULL",
-                   (caminho,)).fetchone()
+    r = cn.execute("SELECT m.*, v.origem FROM midias m LEFT JOIN vinculos v ON v.fonte = 'vault' "
+                   "AND v.entidade = 'midias' AND v.entidade_id = m.id WHERE m.id = ? AND m.apagado IS NULL",
+                   (obra_id,)).fetchone()
     if not r:
         raise AcaoInvalida("obra não encontrada")
     tipo, fm = r["tipo"], json.loads(r["extra"] or "{}")  # temporada, episodio, paginas…
-    nome = caminho.rsplit("/", 1)[-1][:-3]
+    nome = d.nome_da_obra_registro(r)
 
     if acao == "episodio" and tipo == "serie":
         t, e = int(fm.get("temporada") or 1), int(fm.get("episodio") or 0) + 1

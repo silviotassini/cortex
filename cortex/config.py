@@ -84,6 +84,9 @@ LLM_MAX_TOKENS = int(os.environ.get("CORTEX_LLM_MAX_TOKENS", "4096"))
 
 # Google: token OAuth com escopos calendar + tasks (renovado e regravado no mesmo arquivo).
 GOOGLE_TOKEN = _caminho("CORTEX_GOOGLE_TOKEN", "google.token", Path.home() / ".config/cortex/google-token.json")
+# Cliente OAuth ("App para computador") usado só pelo `cortex google login` para gerar o token.
+GOOGLE_CREDENCIAIS = _caminho("CORTEX_GOOGLE_CREDENCIAIS", "google.credenciais",
+                              Path.home() / ".config/cortex/google-credenciais.json")
 GOOGLE_DIAS_ANTES = int(_valor(None, "google.dias_antes", 30))
 GOOGLE_DIAS_DEPOIS = int(_valor(None, "google.dias_depois", 60))
 

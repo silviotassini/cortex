@@ -3,7 +3,8 @@
 {% block conteudo %}
 <div class="nota-layout">
   <article class="nota-corpo">
-    <p class="caminho">{{ n.caminho }} · <a href="{{ obsidian }}">abrir no Obsidian</a></p>
+    <p class="caminho">{% if obsidian %}{{ n.caminho }} · <a href="{{ obsidian }}">abrir no Obsidian</a>
+      {% else %}nota do cortex · <a href="/editar/{{ n.caminho | urlencode }}">editar</a>{% endif %}</p>
     {{ html_nota | safe }}
   </article>
   <aside>
