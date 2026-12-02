@@ -36,7 +36,7 @@ from ..config import PASTA_TEMPLATES
 from ..vault import DIARIO, VAULT, ler_texto, normalizar, texto as montar_texto
 
 NOME = "vault"
-ORDEM = ["tipo", "data", "sono", "humor", "exercicio", "gastos", "leitura", "filmes", "series"]
+ORDEM = ["tipo", "data", "sono", "humor", "peso", "exercicio", "gastos", "leitura", "filmes", "series"]
 TEMPLATE = VAULT / PASTA_TEMPLATES / "log_diario.md"
 ENTIDADES_DIA = ("dias", "exercicios", "gastos", "consumos")
 # Gastos incluídos a partir da fatura do cartão ficam só no banco (não poluem o diário).
@@ -140,7 +140,8 @@ def valores_item(lista: str, x, data: str) -> dict | None:
 
 def valores_dia(fm, data: str) -> dict:
     sono = fm.get("sono") if isinstance(fm.get("sono"), dict) else {}
-    v = {"data": data, "humor": coluna("humor", fm.get("humor"))}
+    v = {"data": data, "humor": coluna("humor", fm.get("humor")),
+         "peso": coluna("peso", fm.get("peso"))}
     for campo, col in SONO:
         v[col] = coluna(col, sono.get(campo))
     return v
@@ -234,6 +235,7 @@ def aplicar(fm, final: dict, pos: dict) -> bool:
             if not sono:
                 del fm["sono"]
         mudou |= _campo(fm, "humor", "humor", v["humor"])
+        mudou |= _campo(fm, "peso", "peso", v["peso"])
     for lista in LISTAS:
         atual = fm.get(lista)
         seq = atual if isinstance(atual, list) else []

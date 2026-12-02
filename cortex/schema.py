@@ -92,6 +92,9 @@ def validar_diario(path: Path) -> list[tuple[str, str]]:
         out.append(("erro", "sono.qualidade deve ser 1–5"))
     if not _nota_ok(fm.get("humor"), 5):
         out.append(("erro", "humor deve ser 1–5"))
+    peso = fm.get("peso")
+    if peso not in (None, "") and not isinstance(peso, (int, float)):
+        out.append(("erro", f"peso deve ser numérico: {peso!r}"))
     for e in fm.get("exercicio") or []:
         if e.get("tipo") not in TIPOS_EXERCICIO:
             out.append(("erro", f"exercicio.tipo inválido {e.get('tipo')!r}"))

@@ -177,6 +177,8 @@ def dias_registrados(con, d0: str = "0000-00-00", d1: str = "9999-12-31",
             m["sono"] = sono
         if r["humor"] is not None:
             m["humor"] = r["humor"]
+        if r["peso"] is not None:
+            m["peso"] = r["peso"]
         dias.setdefault(r["data"], (r["origem"], m))
     for tabela, chave, item in (
             ("exercicios", lambda r: "exercicio", lambda r: _sem_vazios({
@@ -372,6 +374,14 @@ def metricas(con, nome: str, de: str | None = None, ate: str | None = None, agru
                 detalhes.append({"data": d, "humor": fm["humor"]})
         for g in grupos.values():
             g["media"] = round(g.pop("_s") / g.pop("_n"), 2)
+    elif nome == "peso":
+        for d, fm in dias:
+            if fm.get("peso"):
+                g = grupos[_grupo(d, agrupar)]
+                g["_s"] += fm["peso"]; g["_n"] += 1
+                detalhes.append({"data": d, "peso": fm["peso"]})
+        for g in grupos.values():
+            g["media"] = round(g.pop("_s") / g.pop("_n"), 2)
     elif nome in ("leitura", "filmes", "series"):
         for d, fm in dias:
             for x in fm.get(nome) or []:
@@ -380,7 +390,7 @@ def metricas(con, nome: str, de: str | None = None, ate: str | None = None, agru
                 g[str(chave).strip("[]")] += (x.get("episodios") or 1) if isinstance(x, dict) and nome == "series" else 1
                 detalhes.append({"data": d, **(x if isinstance(x, dict) else {"titulo": x})})
     else:
-        return {"erro": "métrica deve ser exercicio, gastos, sono, humor, leitura, filmes ou series"}
+        return {"erro": "métrica deve ser exercicio, gastos, sono, humor, peso, leitura, filmes ou series"}
     def limpo(v):
         return int(v) if isinstance(v, float) and v.is_integer() else (round(v, 2) if isinstance(v, float) else v)
     resumo = {k: {kk: limpo(vv) for kk, vv in v.items() if vv not in (0, 0.0)}

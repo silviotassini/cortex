@@ -101,7 +101,7 @@ ENTIDADES = """
 -- Sem ponto e vírgula nos comentários: _comandos separa os comandos por ele.
 CREATE TABLE dias (
     id TEXT PRIMARY KEY, data TEXT NOT NULL,
-    dormiu TEXT, acordou TEXT, sono_qualidade INTEGER, humor INTEGER,
+    dormiu TEXT, acordou TEXT, sono_qualidade INTEGER, humor INTEGER, peso REAL,
     criado TEXT NOT NULL, atualizado TEXT NOT NULL, apagado TEXT) STRICT;
 CREATE INDEX dias_data ON dias(data) WHERE apagado IS NULL;    -- sem UNIQUE: renomear a nota cria antes de apagar
 
@@ -223,7 +223,13 @@ def _m005_faturas(con) -> None:
         con.execute(comando)
 
 
-MIGRACOES = [_m001_base, _m002_entidades, _m003_dono_banco, _m004_fonte_notas, _m005_faturas]
+def _m006_peso(con) -> None:
+    # Peso do dia (kg) em `dias`, como o humor. Idempotente: bancos novos já criam a coluna.
+    if "peso" not in {r[1] for r in con.execute("PRAGMA table_info(dias)")}:
+        con.execute("ALTER TABLE dias ADD COLUMN peso REAL")
+
+
+MIGRACOES = [_m001_base, _m002_entidades, _m003_dono_banco, _m004_fonte_notas, _m005_faturas, _m006_peso]
 
 
 class BancoMaisNovo(RuntimeError):

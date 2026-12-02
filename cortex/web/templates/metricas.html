@@ -15,6 +15,8 @@
     <small>{% if m.gastos.transferencias %}+ {{ m.gastos.transferencias | moeda }} em transferências{% else %}sem transferências{% endif %}</small></a>
   <div class="tile"><span class="rotulo">Acordou, em média</span><strong>{{ m.sono.media if m.sono else '—' }}</strong>
     <small>{{ m.sono.dias if m.sono else 0 }} dias anotados</small></div>
+  <div class="tile"><span class="rotulo">Peso</span><strong>{{ m.peso.ultimo if m.peso else '—' }} kg</strong>
+    <small>{% if m.peso %}média {{ m.peso.media }} · {{ m.peso.dias }} pesagem{{ 's' if m.peso.dias != 1 }}{% else %}sem pesagens{% endif %}</small></div>
   <div class="tile"><span class="rotulo">Episódios</span><strong>{{ m.episodios }}</strong>
     <small>{{ m.series | length }} série{{ 's' if m.series | length != 1 }}</small></div>
 </div>
@@ -80,6 +82,27 @@
       <table><tr><th>Dia</th><th>Acordou</th></tr>
       {% for pt in m.sono.pontos | reverse %}{% set par = pt.dica.split(': acordou ') %}<tr><td>{{ par[0] }}</td><td>{{ par[1] }}</td></tr>{% endfor %}</table></details>
     {% else %}<p class="vazio">Nenhuma hora de acordar registrada no período.</p>{% endif %}
+  </section>
+
+  <section class="cartao largo">
+    <h2>Peso</h2>
+    {% if m.peso %}
+    <div class="grafico linha-graf" role="img" aria-label="Peso: média {{ m.peso.media }} kg em {{ m.peso.dias }} pesagens">
+      <div class="grade">{% for mk in m.peso.marcas %}<span style="bottom: {{ mk.pct }}%"><em>{{ mk.v }}</em></span>{% endfor %}</div>
+      <div class="area">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <polyline points="{{ m.peso.linha }}" />
+        </svg>
+        {% for pt in m.peso.pontos %}
+        <span class="ponto" tabindex="0" data-tip="{{ pt.dica }}" style="left: {{ pt.x }}%; bottom: {{ pt.y }}%"></span>
+        {% endfor %}
+      </div>
+      <div class="eixo-x-linha"><span>{{ m.peso.inicio }}</span><span>{{ m.peso.fim }}</span></div>
+    </div>
+    <details class="tabela"><summary>Ver tabela</summary>
+      <table><tr><th>Dia</th><th>Peso (kg)</th></tr>
+      {% for pt in m.peso.pontos | reverse %}{% set par = pt.dica.split(': ') %}<tr><td>{{ par[0] }}</td><td>{{ par[1] }}</td></tr>{% endfor %}</table></details>
+    {% else %}<p class="vazio">Nenhuma pesagem registrada no período.</p>{% endif %}
   </section>
 
   <section class="cartao">

@@ -150,6 +150,29 @@ def dados_metricas(cn, p: str) -> dict:
                 "media": _hhmm(sum(m for _, m in pontos) / len(pontos)), "dias": len(pontos),
                 "inicio": f"{a.day:02d}/{a.month:02d}", "fim": f"{b.day:02d}/{b.month:02d}"}
 
+    # peso: kg no dia
+    pontos = [(data, fm["peso"]) for data, fm in dias if fm.get("peso")]
+    peso = None
+    if pontos:
+        lo = int(min(v for _, v in pontos)) - 1
+        hi = int(max(v for _, v in pontos)) + 1
+        hi = max(hi, lo + 2)
+        a, b = dt.date.fromisoformat(d0), dt.date.fromisoformat(d1)
+        span = max((b - a).days, 1)
+
+        def xyp(data, v):
+            return (100 * (dt.date.fromisoformat(data) - a).days / span, 100 * (v - lo) / (hi - lo))
+
+        pts = [{"x": x, "y": y, "dica": f"{data[8:10]}/{data[5:7]}: {num(round(v, 2))} kg"}
+               for (data, v), (x, y) in zip(pontos, (xyp(*p) for p in pontos))]
+        passo = 1 if hi - lo <= 8 else 2
+        peso = {"pontos": pts, "linha": " ".join(f"{p['x']:.2f},{100 - p['y']:.2f}" for p in pts),
+                "marcas": [{"v": m, "pct": 100 * (m - lo) / (hi - lo)} for m in range(lo, hi + 1, passo)],
+                "media": num(round(sum(v for _, v in pontos) / len(pontos), 2)),
+                "primeiro": num(round(pontos[0][1], 2)), "ultimo": num(round(pontos[-1][1], 2)),
+                "dias": len(pontos),
+                "inicio": f"{a.day:02d}/{a.month:02d}", "fim": f"{b.day:02d}/{b.month:02d}"}
+
     # leitura e séries
     eps = defaultdict(int)
     leituras = defaultdict(int)
@@ -164,7 +187,7 @@ def dados_metricas(cn, p: str) -> dict:
     com_diario = cn.execute("SELECT count(DISTINCT data) FROM dias WHERE apagado IS NULL AND data BETWEEN ? AND ?",
                             (d0, d1)).fetchone()[0]
     return {"d0": d0, "d1": d1, "rotulo": rotulo, "dias_com_diario": com_diario,
-            "exercicio": exercicio, "gastos": gastos, "sono": sono,
+            "exercicio": exercicio, "gastos": gastos, "sono": sono, "peso": peso,
             "series": sorted(eps.items(), key=lambda x: -x[1]), "episodios": sum(eps.values()),
             "leitura": sorted(leituras.items(), key=lambda x: -x[1]), "filmes": filmes}
 

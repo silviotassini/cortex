@@ -9,6 +9,7 @@ Exemplos (rodar de dentro do projeto cortex):
   uv run python -m cortex.diario sono --acordou 04:30
   uv run python -m cortex.diario --data ontem sono --dormiu 22:30 --qualidade 3
   uv run python -m cortex.diario humor 4
+  uv run python -m cortex.diario peso 82.18
   uv run python -m cortex.diario exercicio natacao --km 0.75 --hora 17:00
   uv run python -m cortex.diario gasto 7.80 "Lanche" --categoria alimentacao --hora 09:22
   uv run python -m cortex.diario leitura "O Avesso da Pele" --progresso "início do cap. 7"
@@ -35,7 +36,7 @@ from .config import PASTA_ENTRETENIMENTO, TZ
 from .schema import CATEGORIAS_GASTO, HORA, TIPOS_EXERCICIO
 from .vault import normalizar
 
-ORDEM = ["tipo", "data", "sono", "humor", "exercicio", "gastos", "leitura", "filmes", "series"]
+ORDEM = ["tipo", "data", "sono", "humor", "peso", "exercicio", "gastos", "leitura", "filmes", "series"]
 LISTA = {"exercicio": "exercicios", "gastos": "gastos", "leitura": "livro", "filmes": "filme", "series": "serie"}
 
 
@@ -213,6 +214,15 @@ def _executar(con, a, data: dt.date, origem: str) -> dict:
         E.alterar(con, "dias", dia["id"], {"humor": a.valor}, origem)
         r["valor"] = a.valor
 
+    elif a.cmd == "peso":
+        valor = round(float(str(a.valor).replace(",", ".")), 2)
+        if not 20 <= valor <= 300:
+            raise Erro("peso deve estar entre 20 e 300 kg")
+        dia = E.ler(con, "dias", _dia(con, d, origem))
+        r["status"] = "duplicado" if dia["peso"] == valor else "gravado"
+        E.alterar(con, "dias", dia["id"], {"peso": valor}, origem)
+        r["valor"] = valor
+
     elif a.cmd == "exercicio":
         if a.tipo not in TIPOS_EXERCICIO:
             raise Erro(f"tipo deve ser um de {TIPOS_EXERCICIO}")
@@ -277,14 +287,19 @@ def _executar(con, a, data: dt.date, origem: str) -> dict:
             r["aviso"] = f"{a.cmd if a.cmd != 'leitura' else 'livro'} sem nota em {PASTA_ENTRETENIMENTO}/{pasta}: {nome}"
 
     elif a.cmd == "remover":
-        if a.chave in ("sono", "humor"):
+        if a.chave in ("sono", "humor", "peso"):
             linhas = _linhas(con, "dias", d)
             dia = linhas[0] if linhas else None
-            campos = ("dormiu", "acordou", "sono_qualidade") if a.chave == "sono" else ("humor",)
+            if a.chave == "sono":
+                campos = ("dormiu", "acordou", "sono_qualidade")
+                valor = (item(dormiu=dia["dormiu"], acordou=dia["acordou"], qualidade=dia["sono_qualidade"])
+                         if dia else None)
+            else:
+                campos = (a.chave,)
+                valor = dia[a.chave] if dia else None
             if dia is None or all(dia[k] is None for k in campos):
                 raise Erro(f"campo {a.chave!r} não existe nesse dia")
-            r["valor"] = (item(dormiu=dia["dormiu"], acordou=dia["acordou"], qualidade=dia["sono_qualidade"])
-                          if a.chave == "sono" else dia["humor"])
+            r["valor"] = valor
             E.alterar(con, "dias", dia["id"], dict.fromkeys(campos), origem)
         else:
             alvo = LISTA[a.chave]
@@ -327,6 +342,9 @@ def parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("humor")
     s.add_argument("valor", type=int)
+
+    s = sub.add_parser("peso")
+    s.add_argument("valor", help="kg, ex.: 82.18")
 
     s = sub.add_parser("exercicio")
     s.add_argument("tipo", help=", ".join(TIPOS_EXERCICIO))

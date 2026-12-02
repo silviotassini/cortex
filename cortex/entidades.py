@@ -21,7 +21,7 @@ import time
 
 ENTIDADES = ("dias", "exercicios", "gastos", "midias", "consumos", "projetos")
 COLUNAS = {
-    "dias": ("data", "dormiu", "acordou", "sono_qualidade", "humor"),
+    "dias": ("data", "dormiu", "acordou", "sono_qualidade", "humor", "peso"),
     "exercicios": ("data", "hora", "tipo", "distancia_km", "duracao_min", "obs"),
     "gastos": ("data", "hora", "valor", "descricao", "categoria"),
     "midias": ("tipo", "titulo", "titulo_original", "ano", "status", "inicio", "fim", "nota", "nota_critica",
@@ -31,7 +31,7 @@ COLUNAS = {
 }
 # Campos que vêm das fontes (midia_id é derivado: resolver_consumos)
 CAMPOS = {e: tuple(c for c in cols if c != "midia_id") for e, cols in COLUNAS.items()}
-REAIS = {"distancia_km", "duracao_min", "valor", "nota"}
+REAIS = {"distancia_km", "duracao_min", "valor", "nota", "peso"}
 INTEIROS = {"sono_qualidade", "humor", "ano", "episodios"}
 
 _trava = threading.Lock()
